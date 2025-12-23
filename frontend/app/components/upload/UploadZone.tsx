@@ -9,9 +9,11 @@ interface UploadZoneProps {
 
 export default function UploadZone({ onUpload }: UploadZoneProps) {
   const [isDragging, setIsDragging] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const processFiles = async (files: FileList) => {
+    setIsUploading(true);
     const newNotes: Note[] = [];
 
     for (let i = 0; i < files.length; i++) {
@@ -48,9 +50,12 @@ export default function UploadZone({ onUpload }: UploadZoneProps) {
       }
     }
 
-    if (newNotes.length > 0) {
-      onUpload(newNotes);
-    }
+    setTimeout(() => {
+      if (newNotes.length > 0) {
+        onUpload(newNotes);
+      }
+      setIsUploading(false);
+    }, 500);
   };
 
   const handleDrop = (e: React.DragEvent) => {
@@ -80,24 +85,56 @@ export default function UploadZone({ onUpload }: UploadZoneProps) {
         onDrop={handleDrop}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
-        onClick={() => fileInputRef.current?.click()}
+        onClick={() => !isUploading && fileInputRef.current?.click()}
         className={`
-          border-2 border-dashed rounded-lg p-12 text-center cursor-pointer
-          transition-colors duration-200
+          relative overflow-hidden
+          border-2 border-dashed rounded-2xl p-12 text-center cursor-pointer
+          transition-all duration-300 ease-out
           ${isDragging 
-            ? 'border-blue-500 bg-blue-50' 
-            : 'border-gray-300 hover:border-gray-400 bg-gray-50'
+            ? 'border-blue-500 bg-blue-50 scale-105 shadow-xl' 
+            : 'border-gray-300 hover:border-blue-400 bg-gradient-to-br from-white to-gray-50 hover:shadow-lg'
           }
+          ${isUploading ? 'pointer-events-none' : ''}
         `}
       >
-        <div className="space-y-2">
-          <div className="text-4xl">📄</div>
-          <p className="text-lg font-medium text-gray-700">
-            Drop files here or click to upload
-          </p>
-          <p className="text-sm text-gray-500">
-            Supports: .md, .txt, .pdf
-          </p>
+        <div className="absolute inset-0 bg-gradient-to-r from-blue-400/10 via-purple-400/10 to-pink-400/10 opacity-0 hover:opacity-100 transition-opacity duration-500"></div>
+        
+        <div className="relative space-y-4">
+          {isUploading ? (
+            <>
+              <div className="inline-block animate-bounce">
+                <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+              </div>
+              <p className="text-lg font-medium text-gray-700 animate-pulse">
+                Processing files...
+              </p>
+            </>
+          ) : (
+            <>
+              <div className="inline-block transform transition-transform duration-300 hover:scale-110 hover:rotate-12">
+                <div className="text-6xl filter drop-shadow-lg">📄</div>
+              </div>
+              <div className="space-y-2">
+                <p className="text-xl font-semibold text-gray-800">
+                  Drop your files here
+                </p>
+                <p className="text-sm text-gray-500">
+                  or click to browse
+                </p>
+              </div>
+              <div className="flex justify-center gap-2 flex-wrap">
+                <span className="px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-medium">
+                  .md
+                </span>
+                <span className="px-3 py-1 bg-purple-100 text-purple-700 rounded-full text-xs font-medium">
+                  .txt
+                </span>
+                <span className="px-3 py-1 bg-pink-100 text-pink-700 rounded-full text-xs font-medium">
+                  .pdf
+                </span>
+              </div>
+            </>
+          )}
         </div>
       </div>
       <input
