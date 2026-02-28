@@ -1,93 +1,115 @@
-# Suleymanov Rauf
+# Note Assistant
 
+A thesis project — an AI-powered web app that processes uploaded documents and enables semantic search and Q&A over your notes using a RAG (Retrieval Augmented Generation) pipeline.
 
+## Features
 
-## Getting started
+- Upload documents (PDF, TXT, Markdown)
+- Keyword and semantic search across your notes
+- AI-powered Q&A — ask questions, get answers grounded in your documents
+- Note summarization (single or multiple notes)
+- Auto-converted Markdown rendering
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
-
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+## Architecture
 
 ```
-cd existing_repo
-git remote add origin https://szofttech.inf.elte.hu/gnn/thesis/suleymanov-rauf.git
-git branch -M master
-git push -uf origin master
+Frontend (Next.js :3000)  →  Backend API (FastAPI :8000)
+    Upload files              /api/notes/upload
+                              ├─ file_processor.py  (PDF/TXT/MD → text)
+                              ├─ chunking_service.py (500-char chunks, 50-char overlap)
+                              ├─ embedding_service.py (OpenAI text-embedding-3-small → 1536-dim)
+                              └─ vector_store.py (cosine similarity, persisted as data/vector_store.pkl)
+    Search notes              /api/notes/search/keyword/{query}
+                              /api/notes/search/semantic/{query}?k=5
+    Ask questions             /api/qa/ask  (RAG: retrieve chunks → GPT-4o-mini)
+    Summarize                 /api/qa/summarize/{note_id}
 ```
 
-## Integrate with your tools
+## Tech Stack
 
-- [ ] [Set up project integrations](https://szofttech.inf.elte.hu/gnn/thesis/suleymanov-rauf/-/settings/integrations)
+| Layer            | Technology                                                      |
+| ---------------- | --------------------------------------------------------------- |
+| Frontend         | Next.js 16, React 19, TypeScript, Tailwind CSS 4                |
+| Backend          | FastAPI 0.109, Python 3, Uvicorn                                |
+| AI/ML            | OpenAI API (GPT-4o-mini + text-embedding-3-small), scikit-learn |
+| Document parsing | PyPDF2, Markdown lib                                            |
+| Persistence      | In-memory + pickle (no DB)                                      |
 
-## Collaborate with your team
+## Getting Started
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+### Prerequisites
 
-## Test and Deploy
+- Node.js (for the frontend)
+- Python 3 (for the backend)
+- An OpenAI API key
 
-Use the built-in continuous integration in GitLab.
+### Backend
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+```bash
+cd backend
+pip install -r requirements.txt
+```
 
-***
+Create a `.env` file in `/backend`:
 
-# Editing this README
+```
+OPENAI_API_KEY=your_key_here
+```
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+Start the server:
 
-## Suggestions for a good README
+```bash
+uvicorn main:app --reload
+```
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+Backend runs on `http://localhost:8000`.
 
-## Name
-Choose a self-explaining name for your project.
+### Frontend
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+```bash
+cd frontend
+npm install
+npm run dev
+```
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+Frontend runs on `http://localhost:3000`.
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+## API Endpoints
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+| Method | Path                             | Description                       |
+| ------ | -------------------------------- | --------------------------------- |
+| POST   | `/api/notes/upload`              | Upload files (multipart)          |
+| GET    | `/api/notes/`                    | List all notes                    |
+| GET    | `/api/notes/{id}`                | Get note (MD auto-converted HTML) |
+| DELETE | `/api/notes/{id}`                | Delete note + embeddings          |
+| GET    | `/api/notes/search/keyword/{q}`  | Keyword search                    |
+| GET    | `/api/notes/search/semantic/{q}` | Semantic search (`?k=5`)          |
+| POST   | `/api/qa/ask`                    | RAG Q&A `{question, k}`           |
+| GET    | `/api/qa/summarize/{id}`         | Summarize note                    |
+| POST   | `/api/qa/summarize-multiple`     | Summarize notes `{note_ids}`      |
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+## Project Structure
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+```
+thesis/
+├── frontend/          # Next.js app
+│   └── app/
+│       ├── lib/       # API client + TypeScript types
+│       └── components/
+│           ├── upload/
+│           └── notes/
+└── backend/           # FastAPI app
+    ├── app/
+    │   ├── api/       # Route handlers (notes.py, qa.py)
+    │   └── services/  # Business logic
+    │       ├── note_service.py
+    │       ├── rag_service.py
+    │       ├── vector_store.py
+    │       ├── llm_service.py
+    │       └── embedding_service.py
+    └── data/          # Pickle-persisted vector store
+```
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+## Author
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+Suleymanov Rauf
