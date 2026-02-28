@@ -2,7 +2,7 @@ export interface Note {
   id: string;
   title: string;
   content: string;
-  fileType: 'md' | 'txt' | 'pdf';
+  file_type: string;
   uploadDate: Date;
   size: number;
   tags?: string[];
@@ -11,7 +11,7 @@ export interface Note {
 export interface NoteMetadata {
   id: string;
   title: string;
-  fileType: string;
+  file_type: string;
   uploadDate: Date;
   size: number;
 }

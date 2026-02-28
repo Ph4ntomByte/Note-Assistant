@@ -1,128 +1,62 @@
-from openai import AsyncOpenAI
-import os
 from typing import List, Dict
 
 class LLMService:
     _instance = None
-    _client = None
     
     def __new__(cls):
         if cls._instance is None:
             cls._instance = super(LLMService, cls).__new__(cls)
         return cls._instance
     
-    def __init__(self):
-        if self._client is None:
-            api_key = os.getenv("OPENAI_API_KEY")
-            if not api_key:
-                raise ValueError("OPENAI_API_KEY not found in environment")
-            self._client = AsyncOpenAI(api_key=api_key)
-    
     async def answer_question(
         self, 
         question: str, 
         context_chunks: List[Dict[str, str]]
     ) -> str:
-        context_text = "\n\n".join([
-            f"From '{chunk['title']}' ({chunk['file_type']}):\n{chunk['content']}"
-            for chunk in context_chunks
-        ])
+        if not context_chunks:
+            return "I couldn't find relevant information to answer this question."
         
-        messages = [
-            {
-                "role": "system",
-                "content": "You are a helpful AI assistant that answers questions based on provided notes and documents. Answer using ONLY information from the provided context. If the context doesn't contain enough information, say so. Cite which note the information comes from. Be concise but complete."
-            },
-            {
-                "role": "user",
-                "content": f"""Context from notes:
-{context_text}
-
-Question: {question}
-
-Answer:"""
-            }
-        ]
-
-        response = await self._client.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=messages,
-            max_tokens=2000,
-            temperature=0.7
-        )
+        answer_parts = []
+        answer_parts.append(f"Based on your notes, here's what I found:\n")
         
-        return response.choices[0].message.content
+        for i, chunk in enumerate(context_chunks[:3], 1):
+            answer_parts.append(f"\n{i}. From '{chunk['title']}':")
+            answer_parts.append(f"   {chunk['content'][:200]}...")
+        
+        return "\n".join(answer_parts)
     
     async def summarize_note(self, title: str, content: str, file_type: str) -> str:
-        messages = [
-            {
-                "role": "system",
-                "content": "You are a helpful AI assistant that creates concise, structured summaries of notes and documents."
-            },
-            {
-                "role": "user",
-                "content": f"""Summarize the following note. Focus on key points, main ideas, and important details.
-
-Note Title: {title}
-File Type: {file_type}
-
-Content:
-{content}
-
-Provide a clear, structured summary with:
-1. Main topic/purpose
-2. Key points (3-5 bullet points)
-3. Important details or conclusions
-
-Summary:"""
-            }
-        ]
-
-        response = await self._client.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=messages,
-            max_tokens=1000,
-            temperature=0.5
-        )
+        lines = content.split('\n')
+        non_empty_lines = [l.strip() for l in lines if l.strip()]
         
-        return response.choices[0].message.content
+        summary_parts = []
+        summary_parts.append(f"**Summary of '{title}'**\n")
+        summary_parts.append(f"**File Type**: {file_type.upper()}\n")
+        summary_parts.append(f"**Content Overview**:")
+        
+        if len(non_empty_lines) > 5:
+            summary_parts.append(f"- First section: {non_empty_lines[0][:100]}...")
+            summary_parts.append(f"- Key content: {non_empty_lines[len(non_empty_lines)//2][:100]}...")
+            summary_parts.append(f"- Final section: {non_empty_lines[-1][:100]}...")
+        else:
+            for line in non_empty_lines[:3]:
+                summary_parts.append(f"- {line[:150]}...")
+        
+        summary_parts.append(f"\n**Total Length**: {len(content)} characters")
+        
+        return "\n".join(summary_parts)
     
     async def summarize_multiple_notes(
         self, 
         notes: List[Dict[str, str]]
     ) -> str:
-        notes_text = "\n\n---\n\n".join([
-            f"Note: {note['title']} ({note['file_type']})\n{note['content'][:1000]}..."
-            for note in notes
-        ])
+        summary_parts = []
+        summary_parts.append(f"**Summary of {len(notes)} Notes**\n")
         
-        messages = [
-            {
-                "role": "system",
-                "content": "You are a helpful AI assistant that synthesizes information from multiple documents and identifies common themes and insights."
-            },
-            {
-                "role": "user",
-                "content": f"""Provide a comprehensive summary of these related notes. Identify common themes, relationships, and key insights.
-
-Notes:
-{notes_text}
-
-Create a unified summary that:
-1. Identifies main themes across all notes
-2. Highlights connections and relationships
-3. Extracts key insights
-4. Notes any contradictions or different perspectives
-
-Summary:"""
-            }
-        ]
-
-        response = await self._client.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=messages,
-            max_tokens=2000,
-            temperature=0.5
-        )
+        for i, note in enumerate(notes, 1):
+            summary_parts.append(f"\n{i}. **{note['title']}** ({note['file_type'].upper()})")
+            lines = [l.strip() for l in note['content'].split('\n') if l.strip()]
+            if lines:
+                summary_parts.append(f"   - {lines[0][:150]}...")
         
-        return response.choices[0].message.content
+        return "\n".join(summary_parts)
