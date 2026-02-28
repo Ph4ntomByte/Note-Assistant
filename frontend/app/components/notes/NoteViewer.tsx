@@ -76,8 +76,7 @@ export default function NoteViewer({ note, onClose }: NoteViewerProps) {
                   <span>{formatSize(note.size)}</span>
                 </div>
                 <div className="flex items-center space-x-2 bg-white/20 backdrop-blur-sm px-3 py-1 rounded-full">
-                  <span className="font-semibold">{note.fileType.toUpperCase()}</span>
-                </div>
+                  <span className="font-semibold">{note.file_type?.toUpperCase() || 'UNKNOWN'}</span>                </div>
               </div>
             </div>
             <button
