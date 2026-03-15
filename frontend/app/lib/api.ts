@@ -2,11 +2,13 @@ import { Note } from './types';
 
 const API_BASE_URL = 'http://localhost:8000/api';
 
-export async function uploadNotes(files: FileList): Promise<Note[]> {
+export async function uploadNotes(files: FileList, tags: string[] = []): Promise<Note[]> {
   const formData = new FormData();
-  
   for (let i = 0; i < files.length; i++) {
     formData.append('files', files[i]);
+  }
+  if (tags.length > 0) {
+    formData.append('tags', JSON.stringify(tags));
   }
 
   const response = await fetch(`${API_BASE_URL}/notes/upload`, {
@@ -24,41 +26,34 @@ export async function uploadNotes(files: FileList): Promise<Note[]> {
 
 export async function getAllNotes(): Promise<Note[]> {
   const response = await fetch(`${API_BASE_URL}/notes/`);
-  
-  if (!response.ok) {
-    throw new Error('Failed to fetch notes');
-  }
-
+  if (!response.ok) throw new Error('Failed to fetch notes');
   return response.json();
 }
 
 export async function getNote(id: string): Promise<{ id: string; title: string; content: string; html_content: string | null; file_type: string }> {
   const response = await fetch(`${API_BASE_URL}/notes/${id}`);
-  
-  if (!response.ok) {
-    throw new Error('Failed to fetch note');
-  }
-
+  if (!response.ok) throw new Error('Failed to fetch note');
   return response.json();
 }
 
 export async function deleteNote(id: string): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}/notes/${id}`, {
-    method: 'DELETE',
-  });
+  const response = await fetch(`${API_BASE_URL}/notes/${id}`, { method: 'DELETE' });
+  if (!response.ok) throw new Error('Failed to delete note');
+}
 
-  if (!response.ok) {
-    throw new Error('Failed to delete note');
-  }
+export async function updateNoteTags(id: string, tags: string[]): Promise<Note> {
+  const response = await fetch(`${API_BASE_URL}/notes/${id}/tags`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ tags }),
+  });
+  if (!response.ok) throw new Error('Failed to update tags');
+  return response.json();
 }
 
 export async function searchNotes(query: string): Promise<Note[]> {
   const response = await fetch(`${API_BASE_URL}/notes/search/keyword/${encodeURIComponent(query)}`);
-  
-  if (!response.ok) {
-    throw new Error('Failed to search notes');
-  }
-
+  if (!response.ok) throw new Error('Failed to search notes');
   return response.json();
 }
 
@@ -74,11 +69,7 @@ export async function semanticSearch(query: string, k: number = 5): Promise<{
   total_results: number;
 }> {
   const response = await fetch(`${API_BASE_URL}/notes/search/semantic/${encodeURIComponent(query)}?k=${k}`);
-  
-  if (!response.ok) {
-    throw new Error('Failed to perform semantic search');
-  }
-
+  if (!response.ok) throw new Error('Failed to perform semantic search');
   return response.json();
 }
 
@@ -95,41 +86,25 @@ export async function askQuestion(question: string, k: number = 5): Promise<{
 }> {
   const response = await fetch(`${API_BASE_URL}/qa/ask`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ question, k }),
   });
-
-  if (!response.ok) {
-    throw new Error('Failed to ask question');
-  }
-
+  if (!response.ok) throw new Error('Failed to ask question');
   return response.json();
 }
 
 export async function summarizeNote(noteId: string): Promise<{ summary: string; note_id: string }> {
   const response = await fetch(`${API_BASE_URL}/qa/summarize/${noteId}`);
-  
-  if (!response.ok) {
-    throw new Error('Failed to summarize note');
-  }
-
+  if (!response.ok) throw new Error('Failed to summarize note');
   return response.json();
 }
 
 export async function summarizeMultipleNotes(noteIds: string[]): Promise<{ summary: string; notes_count: number }> {
   const response = await fetch(`${API_BASE_URL}/qa/summarize-multiple`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ note_ids: noteIds }),
   });
-
-  if (!response.ok) {
-    throw new Error('Failed to summarize notes');
-  }
-
+  if (!response.ok) throw new Error('Failed to summarize notes');
   return response.json();
 }
