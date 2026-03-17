@@ -1,4 +1,4 @@
-from typing import Dict, List
+from typing import Dict, List, Optional
 from datetime import datetime
 
 class NotesStorage:
@@ -17,7 +17,7 @@ class NotesStorage:
     def add(self, note_id: str, note_data: Dict) -> None:
         self._notes[note_id] = note_data
     
-    def get(self, note_id: str) -> Dict:
+    def get(self, note_id: str) -> Optional[Dict]:
         return self._notes.get(note_id)
     
     def get_all(self) -> List[Dict]:
@@ -28,14 +28,33 @@ class NotesStorage:
             del self._notes[note_id]
             return True
         return False
+
+    def update_tags(self, note_id: str, tags: List[str]) -> Optional[Dict]:
+        note = self._notes.get(note_id)
+        if not note:
+            return None
+        self._notes[note_id]['tags'] = tags
+        return self._notes[note_id]
     
-    def search(self, query: str) -> List[Dict]:
+    def search(self, query: str, tags: Optional[List[str]] = None) -> List[Dict]:
         query_lower = query.lower()
         results = []
         
         for note in self._notes.values():
-            if (query_lower in note['title'].lower() or 
-                query_lower in note['content'].lower()):
-                results.append(note)
+            # tag filter — note must have ALL requested tags
+            if tags:
+                note_tags = note.get('tags', [])
+                if not all(t in note_tags for t in tags):
+                    continue
+
+            if query_lower:
+                if not (
+                    query_lower in note['title'].lower() or
+                    query_lower in note['content'].lower() or
+                    any(query_lower in t for t in note.get('tags', []))
+                ):
+                    continue
+
+            results.append(note)
         
         return sorted(results, key=lambda x: x['upload_date'], reverse=True)
