@@ -13,6 +13,7 @@ backend-tests:
   stage: test
   tags:
     - long-running
+  image: python:3.11-slim
   script:
     - python3 -m venv .venv
     - source .venv/bin/activate
