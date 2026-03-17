@@ -21,9 +21,21 @@ default:
 
 backend-tests:
   stage: test
+  tags:
+    - long-running
   script:
+    - cd backend
+    - python3 -m venv .venv
     - source .venv/bin/activate
-    - pytest tests/ -v --tb=short
+    - pip install --upgrade pip
+    - pip install huggingface-hub==0.23.0
+    - pip install -r requirements.txt
+    - pip install pytest pytest-asyncio httpx pytest-cov
+    - pytest tests/ --cov=app --cov-report=term-missing --cov-report=html --cov-fail-under=70
+  artifacts:
+    paths:
+      - backend/htmlcov/
+    expire_in: 1 week
   only:
     - development
     - master
