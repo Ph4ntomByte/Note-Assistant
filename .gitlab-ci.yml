@@ -1,0 +1,30 @@
+stages:
+  - test
+
+variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+
+cache:
+  paths:
+    - .cache/pip
+    - backend/.venv/
+
+default:
+  image: python:3.11-slim
+  before_script:
+    - cd backend
+    - python -m venv .venv
+    - source .venv/bin/activate
+    - pip install --upgrade pip
+    - pip install -r requirements.txt
+    - pip install pytest pytest-asyncio httpx
+
+backend-tests:
+  stage: test
+  script:
+    - source .venv/bin/activate
+    - pytest tests/ -v --tb=short
+  only:
+    - development
+    - master
+  allow_failure: false

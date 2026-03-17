@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Note } from '../lib/types';
 import { getAllNotes, deleteNote } from '../lib/api';
 import NotesGrid from '../components/notes/NotesGrid';
@@ -9,32 +9,17 @@ import SearchBar from '../components/notes/SearchBar';
 
 export default function NotesPage() {
   const [notes, setNotes] = useState<Note[]>([]);
-  const [filteredNotes, setFilteredNotes] = useState<Note[]>([]);
   const [selectedNote, setSelectedNote] = useState<Note | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [activeTag, setActiveTag] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => {
-    loadNotes();
-  }, []);
-
-  useEffect(() => {
-    if (searchQuery) {
-      const filtered = notes.filter(note =>
-        note.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        note.content.toLowerCase().includes(searchQuery.toLowerCase())
-      );
-      setFilteredNotes(filtered);
-    } else {
-      setFilteredNotes(notes);
-    }
-  }, [searchQuery, notes]);
+  useEffect(() => { loadNotes(); }, []);
 
   const loadNotes = async () => {
     try {
-      const fetchedNotes = await getAllNotes();
-      setNotes(fetchedNotes);
-      setFilteredNotes(fetchedNotes);
+      const fetched = await getAllNotes();
+      setNotes(fetched);
     } catch (err) {
       console.error('Failed to load notes:', err);
     } finally {
@@ -42,22 +27,46 @@ export default function NotesPage() {
     }
   };
 
+  const allTags = useMemo(
+    () => Array.from(new Set(notes.flatMap(n => n.tags ?? []))).sort(),
+    [notes]
+  );
+
+  const filteredNotes = useMemo(() => {
+    return notes.filter(note => {
+      const matchesTag = !activeTag || (note.tags ?? []).includes(activeTag);
+      const q = searchQuery.toLowerCase();
+      const matchesSearch = !q ||
+        note.title.toLowerCase().includes(q) ||
+        note.content.toLowerCase().includes(q) ||
+        (note.tags ?? []).some(t => t.includes(q));
+      return matchesTag && matchesSearch;
+    });
+  }, [notes, searchQuery, activeTag]);
+
   const handleDeleteNote = async (id: string) => {
     try {
       await deleteNote(id);
-      setNotes(prev => prev.filter(note => note.id !== id));
-      if (selectedNote?.id === id) {
-        setSelectedNote(null);
-      }
+      setNotes(prev => prev.filter(n => n.id !== id));
+      if (selectedNote?.id === id) setSelectedNote(null);
     } catch (err) {
       console.error('Failed to delete note:', err);
     }
   };
 
+  const handleTagsUpdated = (id: string, tags: string[]) => {
+    setNotes(prev => prev.map(n => n.id === id ? { ...n, tags } : n));
+    setSelectedNote(prev => prev?.id === id ? { ...prev, tags } : prev);
+  };
+
+  const handleTagClick = (tag: string | null) => {
+    setActiveTag(prev => prev === tag ? null : tag);
+  };
+
   if (isLoading) {
     return (
       <div className="flex justify-center items-center min-h-[60vh]">
-        <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+        <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -68,29 +77,68 @@ export default function NotesPage() {
         <h1 className="text-4xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent mb-4">
           Notes Library
         </h1>
-        <p className="text-gray-600">
-          Browse and manage your knowledge base
-        </p>
+        <p className="text-gray-600">Browse and manage your knowledge base</p>
       </div>
 
       {notes.length > 0 && (
         <div className="bg-white/80 backdrop-blur-sm rounded-2xl p-8 shadow-xl border border-white/20">
-          <div className="flex justify-between items-center mb-6">
+
+          <div className="flex justify-between items-center mb-4">
             <h2 className="text-2xl font-bold text-gray-900">
               All Notes ({filteredNotes.length})
             </h2>
             <SearchBar value={searchQuery} onChange={setSearchQuery} />
           </div>
 
+          {allTags.length > 0 && (
+            <div className="flex flex-wrap gap-2 items-center mb-6">
+              <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Filter:</span>
+              <button
+                onClick={() => setActiveTag(null)}
+                className={`px-3 py-1 rounded-full text-xs font-medium transition-all ${
+                  activeTag === null
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                }`}
+              >
+                All ({notes.length})
+              </button>
+              {allTags.map(tag => (
+                <button
+                  key={tag}
+                  onClick={() => handleTagClick(tag)}
+                  className={`px-3 py-1 rounded-full text-xs font-medium transition-all ${
+                    activeTag === tag
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-blue-50 text-blue-700 hover:bg-blue-100'
+                  }`}
+                >
+                  #{tag} ({notes.filter(n => (n.tags ?? []).includes(tag)).length})
+                </button>
+              ))}
+            </div>
+          )}
+
           {filteredNotes.length > 0 ? (
             <NotesGrid
               notes={filteredNotes}
               onSelectNote={setSelectedNote}
               onDeleteNote={handleDeleteNote}
+              onTagsUpdated={handleTagsUpdated}
+              activeTag={activeTag}
+              onTagClick={handleTagClick}
             />
           ) : (
             <div className="text-center py-12">
               <p className="text-gray-500">No notes match your search</p>
+              {(searchQuery || activeTag) && (
+                <button
+                  onClick={() => { setSearchQuery(''); setActiveTag(null); }}
+                  className="mt-3 text-sm text-blue-600 hover:underline"
+                >
+                  Clear filters
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -99,17 +147,17 @@ export default function NotesPage() {
       {notes.length === 0 && (
         <div className="text-center py-16 bg-white/80 rounded-2xl shadow-lg">
           <div className="text-8xl mb-6 opacity-20">📝</div>
-          <h3 className="text-2xl font-semibold text-gray-700 mb-2">
-            No notes yet
-          </h3>
-          <p className="text-gray-500">
-            Upload your first note to get started
-          </p>
+          <h3 className="text-2xl font-semibold text-gray-700 mb-2">No notes yet</h3>
+          <p className="text-gray-500">Upload your first note to get started</p>
         </div>
       )}
 
       {selectedNote && (
-        <NoteViewer note={selectedNote} onClose={() => setSelectedNote(null)} />
+        <NoteViewer
+          note={selectedNote}
+          onClose={() => setSelectedNote(null)}
+          onTagsUpdated={handleTagsUpdated}
+        />
       )}
     </div>
   );
