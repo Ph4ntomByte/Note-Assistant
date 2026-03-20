@@ -17,14 +17,17 @@ default:
     - source .venv/bin/activate
     - pip install --upgrade pip
     - pip install -r requirements.txt
-    - pip install pytest pytest-asyncio httpx
 
 backend-tests:
   stage: test
   script:
     - source .venv/bin/activate
-    - pytest tests/ -v --tb=short
-  only:
-    - development
-    - master
+    - pytest tests/ -v --tb=short --cov=app --cov-report=term-missing --cov-report=html --cov-fail-under=70
+  coverage: '/TOTAL\s+\d+\s+\d+\s+(\d+)%/'
+  artifacts:
+    paths:
+      - backend/htmlcov/
+    expire_in: 1 week
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   allow_failure: false
