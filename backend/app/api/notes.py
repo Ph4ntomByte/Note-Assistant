@@ -18,6 +18,10 @@ class TagsUpdateRequest(BaseModel):
     tags: List[str]
 
 
+class TitleUpdateRequest(BaseModel):
+    title: str
+
+
 @router.post("/upload")
 async def upload_notes(
     files: List[UploadFile] = File(...),
@@ -83,6 +87,18 @@ async def update_tags(note_id: str, body: TagsUpdateRequest):
     return updated
 
 
+@router.patch("/{note_id}/title")
+async def update_title(note_id: str, body: TitleUpdateRequest):
+    title = body.title.strip()
+    if not title:
+        raise HTTPException(status_code=400, detail="Title cannot be empty")
+    note_service = NoteService()
+    updated = await note_service.update_title(note_id, title)
+    if not updated:
+        raise HTTPException(status_code=404, detail="Note not found")
+    return updated
+
+
 @router.get("/search/keyword/{query}")
 async def keyword_search(
     query: str,
@@ -125,7 +141,6 @@ async def get_note_file(note_id: str):
         path=file_path,
         media_type="application/pdf",
         filename=f"{note['title']}.pdf",
-        
         headers={"Content-Disposition": f"inline; filename=\"{note['title']}.pdf\""}
     )
 
