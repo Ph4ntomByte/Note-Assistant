@@ -25,3 +25,6 @@ coverage/
 results/*.pdf
 results/*.png
 results/temp/
+
+htmlcov/
+.coverage
