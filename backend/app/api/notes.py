@@ -1,12 +1,17 @@
 from fastapi import APIRouter, File, UploadFile, HTTPException, Query, Form
+from fastapi.responses import FileResponse
 from app.utils.file_processor import process_file, convert_md_to_html
 from app.services.note_service import NoteService
 from pydantic import BaseModel
 from typing import List, Optional
 import uuid
+import os
 from datetime import datetime
 
 router = APIRouter(prefix="/notes", tags=["notes"])
+
+UPLOADS_DIR = "data/uploads"
+os.makedirs(UPLOADS_DIR, exist_ok=True)
 
 
 class TagsUpdateRequest(BaseModel):
@@ -16,7 +21,7 @@ class TagsUpdateRequest(BaseModel):
 @router.post("/upload")
 async def upload_notes(
     files: List[UploadFile] = File(...),
-    tags: Optional[str] = Form(default=None)   
+    tags: Optional[str] = Form(default=None)
 ):
     import json
     note_service = NoteService()
@@ -31,26 +36,35 @@ async def upload_notes(
 
     for file in files:
         file_type = file.filename.split('.')[-1].lower()
-        
+
         if file_type not in ['md', 'txt', 'pdf']:
             raise HTTPException(status_code=400, detail=f"Unsupported file type: {file_type}")
-        
+
         file_content = await file.read()
         content = await process_file(file_content, file_type)
-        
+
+        note_id = str(uuid.uuid4())
+
+        file_path = None
+        if file_type == 'pdf':
+            file_path = os.path.join(UPLOADS_DIR, f"{note_id}.pdf")
+            with open(file_path, 'wb') as f:
+                f.write(file_content)
+
         note_data = {
-            "id": str(uuid.uuid4()),
+            "id": note_id,
             "title": file.filename.rsplit('.', 1)[0],
             "content": content,
             "file_type": file_type,
             "size": len(file_content),
             "upload_date": datetime.utcnow().isoformat(),
-            "tags": parsed_tags
+            "tags": parsed_tags,
+            "file_path": file_path
         }
-        
+
         note = await note_service.create_note_with_embeddings(note_data)
         uploaded_notes.append(note)
-    
+
     return uploaded_notes
 
 
@@ -75,8 +89,7 @@ async def keyword_search(
     tags: Optional[List[str]] = Query(default=None)
 ):
     note_service = NoteService()
-    notes = await note_service.keyword_search(query, tags=tags)
-    return notes
+    return await note_service.keyword_search(query, tags=tags)
 
 
 @router.get("/search/semantic/{query}")
@@ -94,30 +107,60 @@ async def semantic_search(
     }
 
 
+@router.get("/{note_id}/file")
+async def get_note_file(note_id: str):
+    note_service = NoteService()
+    note = await note_service.get_note_by_id(note_id)
+
+    if not note:
+        raise HTTPException(status_code=404, detail="Note not found")
+    if note.get('file_type') != 'pdf':
+        raise HTTPException(status_code=400, detail="File is not a PDF")
+
+    file_path = note.get('file_path')
+    if not file_path or not os.path.exists(file_path):
+        raise HTTPException(status_code=404, detail="PDF file not found on disk")
+
+    return FileResponse(
+        path=file_path,
+        media_type="application/pdf",
+        filename=f"{note['title']}.pdf",
+        
+        headers={"Content-Disposition": f"inline; filename=\"{note['title']}.pdf\""}
+    )
+
+
 @router.get("/{note_id}")
 async def get_note(note_id: str):
     note_service = NoteService()
     note = await note_service.get_note_by_id(note_id)
-    
+
     if not note:
         raise HTTPException(status_code=404, detail="Note not found")
-    
+
     html_content = None
     if note['file_type'] == 'md':
         html_content = await convert_md_to_html(note['content'])
-    
+
     return {
         "id": note['id'],
         "title": note['title'],
         "content": note['content'],
         "html_content": html_content,
         "file_type": note['file_type'],
-        "tags": note.get('tags', [])
+        "tags": note.get('tags', []),
+        "file_path": note.get('file_path')
     }
+
 
 @router.delete("/{note_id}")
 async def delete_note(note_id: str):
     note_service = NoteService()
+    note = await note_service.get_note_by_id(note_id)
+
+    if note and note.get('file_path') and os.path.exists(note['file_path']):
+        os.remove(note['file_path'])
+
     deleted = await note_service.delete_note(note_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Note not found")
