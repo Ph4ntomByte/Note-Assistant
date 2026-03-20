@@ -6,12 +6,14 @@ import { uploadNotes } from '@/app/lib/api';
 
 interface UploadZoneProps {
   onUpload: (notes: Note[]) => void;
+  existingNotes?: Note[];
 }
 
-export default function UploadZone({ onUpload }: UploadZoneProps) {
+export default function UploadZone({ onUpload, existingNotes = [] }: UploadZoneProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [duplicates, setDuplicates] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState('');
   const [tags, setTags] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -29,9 +31,30 @@ export default function UploadZone({ onUpload }: UploadZoneProps) {
     else if (e.key === 'Backspace' && !tagInput && tags.length > 0) setTags(prev => prev.slice(0, -1));
   };
 
+  const checkDuplicates = (files: FileList): string[] => {
+    const existingTitles = new Set(existingNotes.map(n => n.title.toLowerCase()));
+    const dupes: string[] = [];
+    Array.from(files).forEach(file => {
+      const title = file.name.substring(0, file.name.lastIndexOf('.'));
+      if (existingTitles.has(title.toLowerCase())) {
+        dupes.push(file.name);
+      }
+    });
+    return dupes;
+  };
+
   const processFiles = async (files: FileList) => {
-    setIsUploading(true);
     setError(null);
+    setDuplicates([]);
+
+    const dupes = checkDuplicates(files);
+    if (dupes.length > 0) {
+      setDuplicates(dupes);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
+    setIsUploading(true);
     try {
       const newNotes = await uploadNotes(files, tags);
       onUpload(newNotes);
@@ -118,8 +141,42 @@ export default function UploadZone({ onUpload }: UploadZoneProps) {
         </div>
       </div>
 
+      {duplicates.length > 0 && (
+        <div className="p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-xl">
+          <div className="flex items-start space-x-3">
+            <span className="text-amber-500 text-lg flex-shrink-0">⚠️</span>
+            <div className="flex-1">
+              <p className="font-semibold text-amber-800 dark:text-amber-300 text-sm mb-1">
+                {duplicates.length === 1
+                  ? 'This file already exists in your notes'
+                  : `${duplicates.length} files already exist in your notes`}
+              </p>
+              <ul className="space-y-0.5">
+                {duplicates.map(name => (
+                  <li key={name} className="text-xs text-amber-700 dark:text-amber-400 flex items-center space-x-1.5">
+                    <span>•</span>
+                    <span className="font-medium">{name}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-amber-600 dark:text-amber-500 mt-2">
+                Delete the existing note first if you want to replace it.
+              </p>
+            </div>
+            <button
+              onClick={() => setDuplicates([])}
+              className="text-amber-400 hover:text-amber-600 dark:hover:text-amber-300 transition-colors flex-shrink-0"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
+
       {error && (
-        <div className="p-4 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-700 rounded-lg text-red-700 dark:text-red-400">{error}</div>
+        <div className="p-4 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-700 rounded-xl text-red-700 dark:text-red-400 text-sm">
+          {error}
+        </div>
       )}
 
       <input ref={fileInputRef} type="file" multiple accept=".md,.txt,.pdf" onChange={handleFileSelect} className="hidden" />
