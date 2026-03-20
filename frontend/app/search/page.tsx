@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { semanticSearch, searchNotes } from '../lib/api';
 
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
+
 type SearchMode = 'semantic' | 'keyword';
 
 interface SemanticResult {
@@ -59,10 +61,6 @@ export default function SearchPage() {
     }
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') handleSearch();
-  };
-
   const getScoreColor = (score: number) => {
     if (score >= 0.8) return 'bg-green-100 text-green-700';
     if (score >= 0.6) return 'bg-yellow-100 text-yellow-700';
@@ -81,7 +79,6 @@ export default function SearchPage() {
       </div>
 
       <div className="bg-white/80 backdrop-blur-sm rounded-2xl p-8 shadow-xl border border-white/20 space-y-5">
-        {/* Mode toggle */}
         <div className="flex bg-gray-100 rounded-xl p-1 w-fit">
           {(['semantic', 'keyword'] as SearchMode[]).map(m => (
             <button
@@ -101,7 +98,7 @@ export default function SearchPage() {
             type="text"
             value={query}
             onChange={e => setQuery(e.target.value)}
-            onKeyDown={handleKeyDown}
+            onKeyDown={e => e.key === 'Enter' && handleSearch()}
             placeholder={mode === 'semantic' ? 'Ask a question or describe a topic…' : 'Search by keyword…'}
             className="flex-1 px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
           />
@@ -159,13 +156,24 @@ export default function SearchPage() {
                       <span>{getFileIcon(r.file_type)}</span>
                       <span className="font-semibold text-gray-900">{r.title}</span>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap justify-end">
                       {r.tags?.map(tag => (
                         <span key={tag} className="px-2 py-0.5 bg-blue-50 text-blue-600 rounded-full text-xs">#{tag}</span>
                       ))}
                       <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${getScoreColor(r.similarity_score)}`}>
                         {Math.round(r.similarity_score * 100)}% match
                       </span>
+                      {r.file_type === 'pdf' && (
+                        <a
+                          href={`${API_BASE}/notes/${r.note_id}/file`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-3 py-1 bg-red-50 text-red-600 hover:bg-red-100 rounded-full text-xs font-medium transition-colors flex items-center space-x-1"
+                        >
+                          <span>📄</span>
+                          <span>Open PDF</span>
+                        </a>
+                      )}
                     </div>
                   </div>
                   <p className="text-gray-700 text-sm leading-relaxed bg-gray-50 rounded-xl p-4">
@@ -184,12 +192,25 @@ export default function SearchPage() {
             ) : (
               keywordResults.map(note => (
                 <div key={note.id} className="bg-white/80 backdrop-blur-sm rounded-2xl p-6 shadow border border-white/20">
-                  <div className="flex items-center gap-2 mb-2">
-                    <span>{getFileIcon(note.file_type)}</span>
-                    <span className="font-semibold text-gray-900">{note.title}</span>
-                    {note.tags?.map(tag => (
-                      <span key={tag} className="px-2 py-0.5 bg-blue-50 text-blue-600 rounded-full text-xs">#{tag}</span>
-                    ))}
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2">
+                      <span>{getFileIcon(note.file_type)}</span>
+                      <span className="font-semibold text-gray-900">{note.title}</span>
+                      {note.tags?.map(tag => (
+                        <span key={tag} className="px-2 py-0.5 bg-blue-50 text-blue-600 rounded-full text-xs">#{tag}</span>
+                      ))}
+                    </div>
+                    {note.file_type === 'pdf' && (
+                      <a
+                        href={`${API_BASE}/notes/${note.id}/file`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3 py-1 bg-red-50 text-red-600 hover:bg-red-100 rounded-full text-xs font-medium transition-colors flex items-center space-x-1"
+                      >
+                        <span>📄</span>
+                        <span>Open PDF</span>
+                      </a>
+                    )}
                   </div>
                   <p className="text-gray-700 text-sm leading-relaxed line-clamp-4">
                     {note.content.substring(0, 300)}{note.content.length > 300 ? '…' : ''}
