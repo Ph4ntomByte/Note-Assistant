@@ -62,9 +62,9 @@ export default function SearchPage() {
   };
 
   const getScoreColor = (score: number) => {
-    if (score >= 0.8) return 'bg-green-100 text-green-700';
-    if (score >= 0.6) return 'bg-yellow-100 text-yellow-700';
-    return 'bg-gray-100 text-gray-600';
+    if (score >= 0.8) return 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400';
+    if (score >= 0.6) return 'bg-yellow-100 dark:bg-yellow-900/40 text-yellow-700 dark:text-yellow-400';
+    return 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400';
   };
 
   const getFileIcon = (type: string) => ({ md: '📝', txt: '📄', pdf: '📕' }[type] ?? '📄');
@@ -75,17 +75,19 @@ export default function SearchPage() {
         <h1 className="text-4xl font-bold bg-gradient-to-r from-purple-600 to-blue-600 bg-clip-text text-transparent mb-4">
           Search Notes
         </h1>
-        <p className="text-gray-600">Find knowledge across your uploaded notes</p>
+        <p className="text-gray-600 dark:text-gray-400">Find knowledge across your uploaded notes</p>
       </div>
 
-      <div className="bg-white/80 backdrop-blur-sm rounded-2xl p-8 shadow-xl border border-white/20 space-y-5">
-        <div className="flex bg-gray-100 rounded-xl p-1 w-fit">
+      <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl p-8 shadow-xl border border-white/20 dark:border-gray-700/30 space-y-5">
+        <div className="flex bg-gray-100 dark:bg-gray-700 rounded-xl p-1 w-fit">
           {(['semantic', 'keyword'] as SearchMode[]).map(m => (
             <button
               key={m}
               onClick={() => setMode(m)}
               className={`px-5 py-2 rounded-lg text-sm font-medium transition-all capitalize ${
-                mode === m ? 'bg-white shadow text-blue-700' : 'text-gray-500 hover:text-gray-700'
+                mode === m
+                  ? 'bg-white dark:bg-gray-600 shadow text-blue-700 dark:text-blue-300'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
               }`}
             >
               {m === 'semantic' ? '🧠 Semantic' : '🔤 Keyword'}
@@ -100,7 +102,7 @@ export default function SearchPage() {
             onChange={e => setQuery(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && handleSearch()}
             placeholder={mode === 'semantic' ? 'Ask a question or describe a topic…' : 'Search by keyword…'}
-            className="flex-1 px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
+            className="flex-1 px-4 py-3 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
           />
           <button
             onClick={handleSearch}
@@ -112,14 +114,14 @@ export default function SearchPage() {
         </div>
 
         <div>
-          <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide block mb-2">
+          <label className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide block mb-2">
             Filter by tags (optional)
           </label>
-          <div className="flex flex-wrap gap-2 items-center p-3 bg-gray-50 rounded-xl border border-gray-200 min-h-[44px] focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-100 transition-all">
+          <div className="flex flex-wrap gap-2 items-center p-3 bg-gray-50 dark:bg-gray-700 rounded-xl border border-gray-200 dark:border-gray-600 min-h-[44px] focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-100 transition-all">
             {activeTags.map(tag => (
-              <span key={tag} className="flex items-center px-2.5 py-1 bg-blue-100 text-blue-700 rounded-full text-xs font-medium">
+              <span key={tag} className="flex items-center px-2.5 py-1 bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300 rounded-full text-xs font-medium">
                 <span>#{tag}</span>
-                <button onClick={() => removeTagFilter(tag)} className="ml-1.5 text-blue-400 hover:text-blue-800">×</button>
+                <button onClick={() => removeTagFilter(tag)} className="ml-1.5 text-blue-400 hover:text-blue-800 dark:hover:text-blue-200">×</button>
               </span>
             ))}
             <input
@@ -132,7 +134,7 @@ export default function SearchPage() {
               }}
               onBlur={() => tagFilter.trim() && addTagFilter(tagFilter)}
               placeholder={activeTags.length === 0 ? 'Add tag filter…' : ''}
-              className="flex-1 min-w-[120px] bg-transparent outline-none text-sm text-gray-700 placeholder-gray-400"
+              className="flex-1 min-w-[120px] bg-transparent outline-none text-sm text-gray-700 dark:text-gray-300 placeholder-gray-400"
             />
           </div>
           {activeTags.length > 0 && (
@@ -145,38 +147,33 @@ export default function SearchPage() {
         <div className="space-y-4">
           {mode === 'semantic' && (
             semanticResults.length === 0 ? (
-              <div className="text-center py-12 bg-white/80 rounded-2xl shadow">
-                <p className="text-gray-500">No results found{activeTags.length > 0 ? ' for selected tags' : ''}</p>
+              <div className="text-center py-12 bg-white/80 dark:bg-gray-800/80 rounded-2xl shadow">
+                <p className="text-gray-500 dark:text-gray-400">No results found{activeTags.length > 0 ? ' for selected tags' : ''}</p>
               </div>
             ) : (
               semanticResults.map((r, i) => (
-                <div key={i} className="bg-white/80 backdrop-blur-sm rounded-2xl p-6 shadow border border-white/20">
+                <div key={i} className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl p-6 shadow border border-white/20 dark:border-gray-700/30">
                   <div className="flex justify-between items-start mb-3">
                     <div className="flex items-center space-x-2">
                       <span>{getFileIcon(r.file_type)}</span>
-                      <span className="font-semibold text-gray-900">{r.title}</span>
+                      <span className="font-semibold text-gray-900 dark:text-white">{r.title}</span>
                     </div>
                     <div className="flex items-center gap-2 flex-wrap justify-end">
                       {r.tags?.map(tag => (
-                        <span key={tag} className="px-2 py-0.5 bg-blue-50 text-blue-600 rounded-full text-xs">#{tag}</span>
+                        <span key={tag} className="px-2 py-0.5 bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 rounded-full text-xs">#{tag}</span>
                       ))}
                       <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${getScoreColor(r.similarity_score)}`}>
                         {Math.round(r.similarity_score * 100)}% match
                       </span>
                       {r.file_type === 'pdf' && (
-                        <a
-                          href={`${API_BASE}/notes/${r.note_id}/file`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-3 py-1 bg-red-50 text-red-600 hover:bg-red-100 rounded-full text-xs font-medium transition-colors flex items-center space-x-1"
-                        >
-                          <span>📄</span>
-                          <span>Open PDF</span>
+                        <a href={`${API_BASE}/notes/${r.note_id}/file`} target="_blank" rel="noopener noreferrer"
+                          className="px-3 py-1 bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/50 rounded-full text-xs font-medium transition-colors flex items-center space-x-1">
+                          <span>📄</span><span>Open PDF</span>
                         </a>
                       )}
                     </div>
                   </div>
-                  <p className="text-gray-700 text-sm leading-relaxed bg-gray-50 rounded-xl p-4">
+                  <p className="text-gray-700 dark:text-gray-300 text-sm leading-relaxed bg-gray-50 dark:bg-gray-700 rounded-xl p-4">
                     {r.chunk_content}
                   </p>
                 </div>
@@ -186,33 +183,28 @@ export default function SearchPage() {
 
           {mode === 'keyword' && (
             keywordResults.length === 0 ? (
-              <div className="text-center py-12 bg-white/80 rounded-2xl shadow">
-                <p className="text-gray-500">No results found{activeTags.length > 0 ? ' for selected tags' : ''}</p>
+              <div className="text-center py-12 bg-white/80 dark:bg-gray-800/80 rounded-2xl shadow">
+                <p className="text-gray-500 dark:text-gray-400">No results found{activeTags.length > 0 ? ' for selected tags' : ''}</p>
               </div>
             ) : (
               keywordResults.map(note => (
-                <div key={note.id} className="bg-white/80 backdrop-blur-sm rounded-2xl p-6 shadow border border-white/20">
+                <div key={note.id} className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl p-6 shadow border border-white/20 dark:border-gray-700/30">
                   <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-2">
                       <span>{getFileIcon(note.file_type)}</span>
-                      <span className="font-semibold text-gray-900">{note.title}</span>
+                      <span className="font-semibold text-gray-900 dark:text-white">{note.title}</span>
                       {note.tags?.map(tag => (
-                        <span key={tag} className="px-2 py-0.5 bg-blue-50 text-blue-600 rounded-full text-xs">#{tag}</span>
+                        <span key={tag} className="px-2 py-0.5 bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 rounded-full text-xs">#{tag}</span>
                       ))}
                     </div>
                     {note.file_type === 'pdf' && (
-                      <a
-                        href={`${API_BASE}/notes/${note.id}/file`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="px-3 py-1 bg-red-50 text-red-600 hover:bg-red-100 rounded-full text-xs font-medium transition-colors flex items-center space-x-1"
-                      >
-                        <span>📄</span>
-                        <span>Open PDF</span>
+                      <a href={`${API_BASE}/notes/${note.id}/file`} target="_blank" rel="noopener noreferrer"
+                        className="px-3 py-1 bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/50 rounded-full text-xs font-medium transition-colors flex items-center space-x-1">
+                        <span>📄</span><span>Open PDF</span>
                       </a>
                     )}
                   </div>
-                  <p className="text-gray-700 text-sm leading-relaxed line-clamp-4">
+                  <p className="text-gray-700 dark:text-gray-300 text-sm leading-relaxed line-clamp-4">
                     {note.content.substring(0, 300)}{note.content.length > 300 ? '…' : ''}
                   </p>
                 </div>

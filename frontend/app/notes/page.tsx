@@ -77,14 +77,13 @@ export default function NotesPage() {
         <h1 className="text-4xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent mb-4">
           Notes Library
         </h1>
-        <p className="text-gray-600">Browse and manage your knowledge base</p>
+        <p className="text-gray-600 dark:text-gray-400">Browse and manage your knowledge base</p>
       </div>
 
       {notes.length > 0 && (
-        <div className="bg-white/80 backdrop-blur-sm rounded-2xl p-8 shadow-xl border border-white/20">
-
+        <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl p-8 shadow-xl border border-white/20 dark:border-gray-700/30">
           <div className="flex justify-between items-center mb-4">
-            <h2 className="text-2xl font-bold text-gray-900">
+            <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
               All Notes ({filteredNotes.length})
             </h2>
             <SearchBar value={searchQuery} onChange={setSearchQuery} />
@@ -98,7 +97,7 @@ export default function NotesPage() {
                 className={`px-3 py-1 rounded-full text-xs font-medium transition-all ${
                   activeTag === null
                     ? 'bg-blue-600 text-white'
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                    : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
                 }`}
               >
                 All ({notes.length})
@@ -110,7 +109,7 @@ export default function NotesPage() {
                   className={`px-3 py-1 rounded-full text-xs font-medium transition-all ${
                     activeTag === tag
                       ? 'bg-blue-600 text-white'
-                      : 'bg-blue-50 text-blue-700 hover:bg-blue-100'
+                      : 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/50'
                   }`}
                 >
                   #{tag} ({notes.filter(n => (n.tags ?? []).includes(tag)).length})
@@ -130,11 +129,11 @@ export default function NotesPage() {
             />
           ) : (
             <div className="text-center py-12">
-              <p className="text-gray-500">No notes match your search</p>
+              <p className="text-gray-500 dark:text-gray-400">No notes match your search</p>
               {(searchQuery || activeTag) && (
                 <button
                   onClick={() => { setSearchQuery(''); setActiveTag(null); }}
-                  className="mt-3 text-sm text-blue-600 hover:underline"
+                  className="mt-3 text-sm text-blue-600 dark:text-blue-400 hover:underline"
                 >
                   Clear filters
                 </button>
@@ -145,10 +144,10 @@ export default function NotesPage() {
       )}
 
       {notes.length === 0 && (
-        <div className="text-center py-16 bg-white/80 rounded-2xl shadow-lg">
+        <div className="text-center py-16 bg-white/80 dark:bg-gray-800/80 rounded-2xl shadow-lg">
           <div className="text-8xl mb-6 opacity-20">📝</div>
-          <h3 className="text-2xl font-semibold text-gray-700 mb-2">No notes yet</h3>
-          <p className="text-gray-500">Upload your first note to get started</p>
+          <h3 className="text-2xl font-semibold text-gray-700 dark:text-gray-300 mb-2">No notes yet</h3>
+          <p className="text-gray-500 dark:text-gray-400">Upload your first note to get started</p>
         </div>
       )}
 

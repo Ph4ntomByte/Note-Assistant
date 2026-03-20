@@ -2,14 +2,16 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useTheme } from './ThemeProvider';
 
 export default function Navigation() {
   const pathname = usePathname();
+  const { theme, toggle } = useTheme();
 
   const isActive = (path: string) => pathname === path;
 
   return (
-    <nav className="bg-white/70 backdrop-blur-md shadow-lg border-b border-white/20 sticky top-0 z-50">
+    <nav className="bg-white/70 dark:bg-gray-900/70 backdrop-blur-md shadow-lg border-b border-white/20 dark:border-gray-700/30 sticky top-0 z-50 transition-colors duration-300">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-16">
           <Link href="/" className="flex items-center space-x-3 group">
@@ -25,56 +27,33 @@ export default function Navigation() {
           </Link>
 
           <div className="flex items-center space-x-1">
-            <Link
-              href="/"
-              className={`px-4 py-2 rounded-lg font-medium transition-all ${
-                isActive('/') 
-                  ? 'bg-blue-100 text-blue-700' 
-                  : 'text-gray-600 hover:bg-gray-100'
-              }`}
+            {[
+              { href: '/', label: 'Home' },
+              { href: '/upload', label: 'Upload' },
+              { href: '/notes', label: 'Notes' },
+              { href: '/search', label: 'Search' },
+              { href: '/ask', label: 'Ask AI' },
+            ].map(({ href, label }) => (
+              <Link
+                key={href}
+                href={href}
+                className={`px-4 py-2 rounded-lg font-medium transition-all ${
+                  isActive(href)
+                    ? 'bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300'
+                    : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'
+                }`}
+              >
+                {label}
+              </Link>
+            ))}
+
+            <button
+              onClick={toggle}
+              className="ml-2 p-2 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-all"
+              aria-label="Toggle dark mode"
             >
-              Home
-            </Link>
-            <Link
-              href="/upload"
-              className={`px-4 py-2 rounded-lg font-medium transition-all ${
-                isActive('/upload') 
-                  ? 'bg-blue-100 text-blue-700' 
-                  : 'text-gray-600 hover:bg-gray-100'
-              }`}
-            >
-              Upload
-            </Link>
-            <Link
-              href="/notes"
-              className={`px-4 py-2 rounded-lg font-medium transition-all ${
-                isActive('/notes') 
-                  ? 'bg-blue-100 text-blue-700' 
-                  : 'text-gray-600 hover:bg-gray-100'
-              }`}
-            >
-              Notes
-            </Link>
-            <Link
-              href="/search"
-              className={`px-4 py-2 rounded-lg font-medium transition-all ${
-                isActive('/search') 
-                  ? 'bg-blue-100 text-blue-700' 
-                  : 'text-gray-600 hover:bg-gray-100'
-              }`}
-            >
-              Search
-            </Link>
-            <Link
-              href="/ask"
-              className={`px-4 py-2 rounded-lg font-medium transition-all ${
-                isActive('/ask') 
-                  ? 'bg-blue-100 text-blue-700' 
-                  : 'text-gray-600 hover:bg-gray-100'
-              }`}
-            >
-              Ask AI
-            </Link>
+              {theme === 'dark' ? '☀️' : '🌙'}
+            </button>
           </div>
         </div>
       </div>
