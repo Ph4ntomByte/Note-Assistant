@@ -1,5 +1,6 @@
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
 
+// Notes
 
 export async function uploadNotes(files: File[] | FileList, tags: string[] = []) {
   const formData = new FormData();
@@ -30,6 +31,16 @@ export async function deleteNote(id: string) {
   return res.json();
 }
 
+export async function updateNoteTitle(id: string, title: string) {
+  const res = await fetch(`${API_BASE}/notes/${id}/title`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title }),
+  });
+  if (!res.ok) throw new Error('Failed to update title');
+  return res.json();
+}
+
 export async function updateNoteTags(id: string, tags: string[]) {
   const res = await fetch(`${API_BASE}/notes/${id}/tags`, {
     method: 'PATCH',
@@ -39,6 +50,8 @@ export async function updateNoteTags(id: string, tags: string[]) {
   if (!res.ok) throw new Error('Failed to update tags');
   return res.json();
 }
+
+// Search 
 
 export async function searchNotes(query: string, tags: string[] = []) {
   const params = new URLSearchParams();
@@ -56,6 +69,8 @@ export async function semanticSearch(query: string, k = 5, tags: string[] = []) 
   if (!res.ok) throw new Error('Semantic search failed');
   return res.json();
 }
+
+// Q&A
 
 export async function askQuestion(question: string, k = 5) {
   const res = await fetch(`${API_BASE}/qa/ask`, {
