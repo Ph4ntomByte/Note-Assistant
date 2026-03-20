@@ -124,7 +124,8 @@ async def get_note_file(note_id: str):
     return FileResponse(
         path=file_path,
         media_type="application/pdf",
-        filename=f"{note['title']}.pdf"
+        filename=f"{note['title']}.pdf",
+        headers={"Content-Disposition": f"inline; filename={note['title']}.pdf"}
     )
 
 
