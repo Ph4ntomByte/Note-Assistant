@@ -1,18 +1,25 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import UploadZone from '@/app/components/upload/UploadZone';
 import { Note } from '@/app/lib/types';
+import { getAllNotes } from '@/app/lib/api';
 import Link from 'next/link';
 
 export default function UploadPage() {
   const router = useRouter();
   const [uploadedNotes, setUploadedNotes] = useState<Note[]>([]);
+  const [existingNotes, setExistingNotes] = useState<Note[]>([]);
   const [showSuccess, setShowSuccess] = useState(false);
+
+  useEffect(() => {
+    getAllNotes().then(setExistingNotes).catch(() => {});
+  }, []);
 
   const handleUpload = (notes: Note[]) => {
     setUploadedNotes(prev => [...notes, ...prev]);
+    setExistingNotes(prev => [...prev, ...notes]);
     setShowSuccess(true);
     setTimeout(() => setShowSuccess(false), 5000);
   };
@@ -68,7 +75,7 @@ export default function UploadPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-4">
           <div className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm rounded-2xl p-6 shadow-xl border border-white/20 dark:border-gray-700/30">
-            <UploadZone onUpload={handleUpload} />
+            <UploadZone onUpload={handleUpload} existingNotes={existingNotes} />
           </div>
           <div className="bg-blue-50 dark:bg-blue-900/20 rounded-2xl p-5 border border-blue-100 dark:border-blue-800">
             <h3 className="text-sm font-semibold text-blue-800 dark:text-blue-300 mb-2 flex items-center space-x-1.5">
