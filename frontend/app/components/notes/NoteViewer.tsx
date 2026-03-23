@@ -1,8 +1,8 @@
 'use client';
 
 import { Note } from '@/app/lib/types';
-import { useEffect, useState } from 'react';
-import { updateNoteTags } from '@/app/lib/api';
+import { useEffect, useState, useRef } from 'react';
+import { updateNoteTags, updateNoteTitle } from '@/app/lib/api';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
 
@@ -10,25 +10,59 @@ interface NoteViewerProps {
   note: Note;
   onClose: () => void;
   onTagsUpdated?: (id: string, tags: string[]) => void;
+  onTitleUpdated?: (id: string, title: string) => void;
 }
 
-export default function NoteViewer({ note, onClose, onTagsUpdated }: NoteViewerProps) {
+export default function NoteViewer({ note, onClose, onTagsUpdated, onTitleUpdated }: NoteViewerProps) {
   const [isVisible, setIsVisible] = useState(false);
   const [tags, setTags] = useState<string[]>(note.tags ?? []);
   const [tagInput, setTagInput] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saved' | 'error'>('idle');
+  const [isEditingTitle, setIsEditingTitle] = useState(false);
+  const [titleInput, setTitleInput] = useState(note.title);
+  const [isSavingTitle, setIsSavingTitle] = useState(false);
+  const titleInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => setIsVisible(true), 0);
-    const handleEsc = (e: KeyboardEvent) => { if (e.key === 'Escape') handleClose(); };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (isEditingTitle) { setIsEditingTitle(false); setTitleInput(note.title); return; }
+        handleClose();
+      }
+    };
     window.addEventListener('keydown', handleEsc);
     return () => { clearTimeout(timer); window.removeEventListener('keydown', handleEsc); };
-  }, []);
+  }, [isEditingTitle]);
+
+  useEffect(() => {
+    if (isEditingTitle) titleInputRef.current?.focus();
+  }, [isEditingTitle]);
 
   const handleClose = () => {
     setIsVisible(false);
     setTimeout(onClose, 200);
+  };
+
+  const saveTitle = async () => {
+    const trimmed = titleInput.trim();
+    if (!trimmed || trimmed === note.title) {
+      setIsEditingTitle(false);
+      setTitleInput(note.title);
+      return;
+    }
+    setIsSavingTitle(true);
+    try {
+      await updateNoteTitle(note.id, trimmed);
+      onTitleUpdated?.(note.id, trimmed);
+      setIsEditingTitle(false);
+    } catch {
+      setTitleInput(note.title);
+      setIsEditingTitle(false);
+    } finally {
+      setIsSavingTitle(false);
+    }
   };
 
   const saveTags = async (updated: string[]) => {
@@ -90,12 +124,45 @@ export default function NoteViewer({ note, onClose, onTagsUpdated }: NoteViewerP
         onClick={e => e.stopPropagation()}
         className={`bg-white dark:bg-gray-900 rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl transform transition-all duration-300 ${isVisible ? 'scale-100 opacity-100' : 'scale-95 opacity-0'}`}
       >
-        {/* Header */}
         <div className={`relative bg-gradient-to-r ${getFileColor(note.file_type)} p-6 rounded-t-3xl`}>
           <div className="absolute inset-0 bg-black/10 rounded-t-3xl" />
           <div className="relative flex justify-between items-start text-white">
             <div className="flex-1 min-w-0">
-              <h2 className="text-3xl font-bold mb-3 break-words drop-shadow-lg">{note.title}</h2>
+              {isEditingTitle ? (
+                <div className="flex items-center space-x-2 mb-3">
+                  <input
+                    ref={titleInputRef}
+                    type="text"
+                    value={titleInput}
+                    onChange={e => setTitleInput(e.target.value)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter') saveTitle();
+                      if (e.key === 'Escape') { setIsEditingTitle(false); setTitleInput(note.title); }
+                    }}
+                    onBlur={saveTitle}
+                    className="flex-1 text-2xl font-bold bg-white/20 border-b-2 border-white/60 text-white placeholder-white/60 outline-none px-2 py-1 rounded-lg backdrop-blur-sm"
+                  />
+                  <button onClick={saveTitle} disabled={isSavingTitle} className="px-3 py-1.5 bg-white/20 hover:bg-white/30 rounded-lg text-sm font-medium transition-colors">
+                    {isSavingTitle ? '…' : '✓'}
+                  </button>
+                  <button onClick={() => { setIsEditingTitle(false); setTitleInput(note.title); }} className="px-3 py-1.5 bg-white/20 hover:bg-white/30 rounded-lg text-sm transition-colors">
+                    ✕
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-center space-x-2 mb-3 group/title">
+                  <h2 className="text-3xl font-bold break-words drop-shadow-lg">{titleInput}</h2>
+                  <button
+                    onClick={() => setIsEditingTitle(true)}
+                    className="opacity-0 group-hover/title:opacity-100 transition-opacity p-1.5 bg-white/20 hover:bg-white/30 rounded-lg flex-shrink-0"
+                    title="Rename"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                    </svg>
+                  </button>
+                </div>
+              )}
               <div className="flex flex-wrap gap-3 text-sm opacity-90">
                 <div className="flex items-center space-x-2 bg-white/20 backdrop-blur-sm px-3 py-1 rounded-full">
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -127,7 +194,6 @@ export default function NoteViewer({ note, onClose, onTagsUpdated }: NoteViewerP
           </div>
         </div>
 
-        {/* Content */}
         <div className="flex-1 overflow-y-auto p-8 bg-gray-50 dark:bg-gray-800">
           <div className="bg-white dark:bg-gray-900 rounded-2xl p-6 shadow-sm">
             {note.file_type === 'md' ? (
@@ -140,7 +206,6 @@ export default function NoteViewer({ note, onClose, onTagsUpdated }: NoteViewerP
           </div>
         </div>
 
-        {/* Footer */}
         <div className="p-6 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 rounded-b-3xl space-y-4">
           <div>
             <div className="flex items-center justify-between mb-2">
@@ -177,8 +242,12 @@ export default function NoteViewer({ note, onClose, onTagsUpdated }: NoteViewerP
             </p>
             <div className="flex items-center space-x-3">
               {note.file_type === 'pdf' && (
-                <a href={`${API_BASE}/notes/${note.id}/file`} target="_blank" rel="noopener noreferrer"
-                  className="px-4 py-2 bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/50 rounded-xl text-sm font-medium transition-colors flex items-center space-x-1">
+                <a
+                  href={`${API_BASE}/notes/${note.id}/file`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-4 py-2 bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/50 rounded-xl text-sm font-medium transition-colors flex items-center space-x-1"
+                >
                   <span>📄</span><span>Open PDF</span>
                 </a>
               )}
