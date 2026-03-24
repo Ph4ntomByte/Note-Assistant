@@ -3,7 +3,7 @@ from app.services.vector_store import VectorStore
 from app.services.chunking_service import ChunkingService
 from app.services.notes_storage import NotesStorage
 from typing import List, Dict, Optional
-from datetime import datetime
+
 
 class NoteService:
 
@@ -27,6 +27,35 @@ class NoteService:
 
         self.storage.add(note_data['id'], note_data)
         return note_data
+
+    async def reprocess_note(self, note_id: str) -> Optional[Dict]:
+        note = self.storage.get(note_id)
+        if not note:
+            return None
+
+        self.vector_store.remove_vectors_by_note_id(note_id)
+
+        chunks = self.chunking_service.chunk_text(note['content'])
+        if chunks:
+            embeddings = self.embedding_service.encode(chunks)
+            chunk_ids = [f"{note_id}_chunk_{idx}" for idx in range(len(chunks))]
+            self.vector_store.add_vectors(embeddings, chunk_ids)
+
+        note['chunks'] = chunks
+        self.storage._notes[note_id] = note
+        return {**note, "chunk_count": len(chunks)}
+
+    async def reprocess_all_notes(self) -> Dict:
+        notes = self.storage.get_all()
+        total = len(notes)
+        processed = 0
+
+        for note in notes:
+            result = await self.reprocess_note(note['id'])
+            if result:
+                processed += 1
+
+        return {"processed": processed, "total": total}
 
     async def get_all_notes(self) -> List[Dict]:
         return self.storage.get_all()

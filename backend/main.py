@@ -1,13 +1,15 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.api import notes, qa
+from app.api import notes, qa, config
 from app.services.embedding_service import EmbeddingService
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     EmbeddingService().load_model()
     yield
+
 
 app = FastAPI(title="Note Assistant API", version="1.0.0", lifespan=lifespan)
 
@@ -21,15 +23,22 @@ app.add_middleware(
 
 app.include_router(notes.router, prefix="/api")
 app.include_router(qa.router, prefix="/api")
+app.include_router(config.router, prefix="/api")
+
 
 @app.get("/")
 async def root():
     return {"message": "Note Assistant API", "status": "running"}
 
+
 @app.get("/health")
 async def health():
+    from app.services.search_cache import SearchCache
+    from app.services.config_service import ConfigService
     ready = EmbeddingService().is_ready()
     return {
         "status": "healthy" if ready else "starting",
-        "model_loaded": ready
+        "model_loaded": ready,
+        "cache_entries": SearchCache().size(),
+        "config": ConfigService().get()
     }

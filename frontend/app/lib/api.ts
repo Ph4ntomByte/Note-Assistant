@@ -1,6 +1,6 @@
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
 
-// Notes
+// ── Notes ────────────────────────────────────────────────────────────────────
 
 export async function uploadNotes(files: File[] | FileList, tags: string[] = []) {
   const formData = new FormData();
@@ -31,6 +31,34 @@ export async function deleteNote(id: string) {
   return res.json();
 }
 
+export async function getConfig() {
+  const res = await fetch(`${API_BASE}/config/`);
+  if (!res.ok) throw new Error('Failed to fetch config');
+  return res.json();
+}
+
+export async function updateConfig(chunkSize: number, overlap: number) {
+  const res = await fetch(`${API_BASE}/config/`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chunk_size: chunkSize, overlap }),
+  });
+  if (!res.ok) throw new Error('Failed to update config');
+  return res.json();
+}
+
+export async function reprocessAllNotes() {
+  const res = await fetch(`${API_BASE}/notes/reprocess-all`, { method: 'POST' });
+  if (!res.ok) throw new Error('Failed to reprocess notes');
+  return res.json();
+}
+
+export async function reprocessNote(id: string) {
+  const res = await fetch(`${API_BASE}/notes/${id}/reprocess`, { method: 'POST' });
+  if (!res.ok) throw new Error('Failed to reprocess note');
+  return res.json();
+}
+
 export async function updateNoteTitle(id: string, title: string) {
   const res = await fetch(`${API_BASE}/notes/${id}/title`, {
     method: 'PATCH',
@@ -51,7 +79,7 @@ export async function updateNoteTags(id: string, tags: string[]) {
   return res.json();
 }
 
-// Search 
+// ── Search ───────────────────────────────────────────────────────────────────
 
 export async function searchNotes(query: string, tags: string[] = []) {
   const params = new URLSearchParams();
@@ -70,7 +98,7 @@ export async function semanticSearch(query: string, k = 5, tags: string[] = []) 
   return res.json();
 }
 
-// Q&A
+// ── Q&A ──────────────────────────────────────────────────────────────────────
 
 export async function askQuestion(question: string, k = 5) {
   const res = await fetch(`${API_BASE}/qa/ask`, {
