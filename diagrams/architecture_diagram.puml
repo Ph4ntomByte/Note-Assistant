@@ -1,0 +1,99 @@
+@startuml architecture_diagram
+skinparam backgroundColor #FAFAFA
+skinparam componentStyle rectangle
+skinparam roundcorner 10
+skinparam componentArrowThickness 2
+
+title System Architecture — Note Assistant
+
+actor User
+
+package "Frontend — Next.js 16 + TypeScript" {
+    component [Home Page] as HOME
+    component [Upload Page] as UPLOAD
+    component [Notes Page] as NOTES
+    component [Search Page] as SEARCH
+    component [Ask AI Page] as ASK
+    component [Settings Page] as SETTINGS
+    component [Navigation] as NAV
+    component [NoteViewer Modal] as VIEWER
+    component [api.ts\n(HTTP client)] as APITS
+}
+
+package "Backend — FastAPI + Python" {
+    component [notes.py\nRouter] as NOTESR
+    component [qa.py\nRouter] as QAR
+    component [config.py\nRouter] as CFGR
+    component [deps.py\nDependency Injection] as DEPS
+
+    package "Session Layer" {
+        component [SessionManager\n(singleton)] as SM
+        component [SessionData\n(per session)] as SD
+    }
+
+    package "Core Services" {
+        component [NoteService] as NS
+        component [NotesStorage\n(per session)] as NSTORE
+        component [VectorStore\n(per session)] as VS
+        component [EmbeddingService\nall-MiniLM-L6-v2] as EMBED
+        component [ChunkingService] as CHUNK
+        component [RAGService] as RAG
+        component [SearchCache\nLRU OrderedDict] as CACHE
+        component [ConfigService\n(singleton)] as CFG
+    }
+
+    package "Utils" {
+        component [FileProcessor\npymupdf + markdown] as FP
+    }
+}
+
+database "File System" {
+    component [data/uploads/\n*.pdf] as PDFSTORE
+    component [data/vector_store_\n{session_id}.pkl] as PKLSTORE
+}
+
+User --> NAV
+NAV --> HOME
+NAV --> UPLOAD
+NAV --> NOTES
+NAV --> SEARCH
+NAV --> ASK
+NAV --> SETTINGS
+
+UPLOAD --> APITS
+NOTES --> APITS
+SEARCH --> APITS
+ASK --> APITS
+SETTINGS --> APITS
+VIEWER --> APITS
+
+APITS --> NOTESR : HTTP + Cookie
+APITS --> QAR : HTTP + Cookie
+APITS --> CFGR : HTTP
+
+NOTESR --> DEPS
+QAR --> DEPS
+DEPS --> SM
+SM --> SD
+SD --> NSTORE
+SD --> VS
+
+NOTESR --> NS
+QAR --> RAG
+NS --> NSTORE
+NS --> VS
+NS --> EMBED
+NS --> CHUNK
+NS --> CACHE
+RAG --> NSTORE
+RAG --> VS
+RAG --> EMBED
+CHUNK --> CFG
+CFGR --> CFG
+
+NOTESR --> FP : on upload
+
+VS --> PKLSTORE : persist/load
+NOTESR --> PDFSTORE : save PDF files
+
+@enduml
