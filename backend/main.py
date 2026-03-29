@@ -1,12 +1,14 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.api import notes, qa, config
+from app.api import notes, qa, config, auth
 from app.services.embedding_service import EmbeddingService
+from app.database import create_tables
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    create_tables()
     EmbeddingService().load_model()
     yield
 
@@ -24,6 +26,7 @@ app.add_middleware(
 app.include_router(notes.router, prefix="/api")
 app.include_router(qa.router, prefix="/api")
 app.include_router(config.router, prefix="/api")
+app.include_router(auth.router, prefix="/api")
 
 
 @app.get("/")
@@ -35,10 +38,12 @@ async def root():
 async def health():
     from app.services.search_cache import SearchCache
     from app.services.config_service import ConfigService
+    from app.services.session_manager import SessionManager
     ready = EmbeddingService().is_ready()
     return {
         "status": "healthy" if ready else "starting",
         "model_loaded": ready,
         "cache_entries": SearchCache().size(),
+        "active_sessions": SessionManager().active_sessions(),
         "config": ConfigService().get()
     }

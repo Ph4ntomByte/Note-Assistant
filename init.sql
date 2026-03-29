@@ -1,0 +1,3 @@
+CREATE USER noteuser WITH PASSWORD 'notepass';
+CREATE DATABASE notedb OWNER noteuser;
+GRANT ALL PRIVILEGES ON DATABASE notedb TO noteuser;
