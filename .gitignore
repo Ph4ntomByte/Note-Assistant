@@ -16,7 +16,7 @@ data/
 *.swo
 *.pkl
 .DS_Store
-
+.env
 *.log
 npm-debug.log*
 

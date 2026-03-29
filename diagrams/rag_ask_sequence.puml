@@ -1,0 +1,49 @@
+@startuml rag_ask_sequence
+skinparam backgroundColor #FAFAFA
+skinparam sequenceArrowThickness 2
+skinparam roundcorner 10
+
+title RAG Question Answering Pipeline
+
+actor User
+participant "Next.js\nFrontend" as FE
+participant "FastAPI\n/qa/ask" as API
+participant "deps.py" as DEPS
+participant "NoteService" as NS
+participant "RAGService" as RAG
+participant "EmbeddingService" as ES
+participant "VectorStore\n(session)" as VS
+participant "NotesStorage\n(session)" as STORE
+participant "LLMService" as LLM
+
+User -> FE: Type question\nclick Ask
+FE -> API: POST /api/qa/ask\n{question, k}
+API -> DEPS: Depends(get_note_service)
+DEPS --> API: NoteService(session storage,\nsession vector_store)
+API -> RAG: RAGService(note_service.storage)\nrag.vector_store = note_service.vector_store
+
+RAG -> ES: encode_single(question)
+ES --> RAG: query_vector
+
+RAG -> VS: search(query_vector, k)
+VS --> RAG: List[(chunk_id, score)]
+
+loop Each chunk_id
+    RAG -> STORE: get(note_id)
+    STORE --> RAG: note
+    RAG -> RAG: Extract chunk_content\nBuild context string
+end
+
+RAG -> LLM: format_prompt(\nquestion, context_chunks)
+LLM -> LLM: Build prompt:\n"Answer based on context:\n{chunks}\nQuestion: {question}"
+LLM --> RAG: formatted prompt
+
+RAG -> LLM: generate_answer(prompt)
+LLM -> LLM: Call LLM API / local model
+LLM --> RAG: answer text
+
+RAG --> API: {answer, sources, chunks_used}
+API --> FE: response JSON
+FE --> User: Display answer\n+ source note references
+
+@enduml
