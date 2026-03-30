@@ -1,9 +1,13 @@
 import pytest
 import io
 import numpy as np
-from unittest.mock import MagicMock, patch, AsyncMock
+from unittest.mock import MagicMock, AsyncMock, patch
 from fastapi.testclient import TestClient
-
+from app.services.guest_storage import GuestStorage
+from app.services.vector_store import VectorStore
+from app.services.note_service import NoteService
+from app.services.embedding_service import EmbeddingService
+from app.api.deps import get_note_service
 
 MOCK_NOTE = {
     "id": "test-note-123",
@@ -17,37 +21,35 @@ MOCK_NOTE = {
 }
 
 
-def make_client(storage_get=None, storage_get_all=None, storage_delete=True, storage_update_tags=None):
-    with patch("app.services.embedding_service.EmbeddingService._model", create=True), \
-         patch("app.services.vector_store.VectorStore._vectors", [], create=True), \
-         patch("app.services.vector_store.VectorStore._id_map", {}, create=True):
-
-        from app.services.notes_storage import NotesStorage
-        from app.services.vector_store import VectorStore
-        from app.services.embedding_service import EmbeddingService
-
-        storage = NotesStorage()
-        storage._notes = {"test-note-123": MOCK_NOTE}
-
-        store = VectorStore()
-        store._vectors = []
-        store._id_map = {}
-        store.save_index = MagicMock()
-
-        embed = EmbeddingService()
-        embed._model = MagicMock()
-        embed._model.encode = MagicMock(
-            return_value=np.random.rand(1, 384).astype("float32")
-        )
-        EmbeddingService._ready = True
-
-        from main import app
-        return TestClient(app)
-
-
 @pytest.fixture
-def client():
-    return make_client()
+def client(tmp_data_dir):
+    GuestStorage._sessions = {}
+    EmbeddingService._instance = None
+    EmbeddingService._model = None
+    EmbeddingService._ready = False
+
+    storage = GuestStorage(session_id="test")
+    storage.add("test-note-123", {**MOCK_NOTE})
+
+    store = VectorStore(session_id="test")
+    store.save_index = MagicMock()
+    store.add_vectors = MagicMock()
+    store.remove_vectors_by_note_id = MagicMock()
+    store.search = MagicMock(return_value=[])
+
+    embed = EmbeddingService()
+    embed._model = MagicMock()
+    embed.encode = MagicMock(return_value=np.random.rand(1, 384).astype("float32"))
+    embed.encode_single = MagicMock(return_value=np.random.rand(384).astype("float32"))
+    EmbeddingService._ready = True
+
+    svc = NoteService(storage=storage, vector_store=store)
+    svc.embedding_service = embed
+
+    from main import app
+    app.dependency_overrides[get_note_service] = lambda: svc
+    yield TestClient(app)
+    app.dependency_overrides.clear()
 
 
 def test_get_all_notes_returns_200(client):
@@ -66,6 +68,7 @@ def test_get_all_notes_returns_expected_fields(client):
     assert "id" in note
     assert "title" in note
     assert "content" in note
+
 
 def test_get_note_by_id_returns_200(client):
     res = client.get("/api/notes/test-note-123")
@@ -152,6 +155,7 @@ def test_keyword_search_with_tag_filter(client):
     res = client.get("/api/notes/search/keyword/test?tags=ml")
     assert res.status_code == 200
 
+
 def test_semantic_search_returns_200(client):
     res = client.get("/api/notes/search/semantic/test")
     assert res.status_code == 200
@@ -180,6 +184,7 @@ def test_semantic_search_k_validation_too_low(client):
 def test_semantic_search_k_validation_too_high(client):
     res = client.get("/api/notes/search/semantic/test?k=21")
     assert res.status_code == 422
+
 
 def test_health_returns_200(client):
     res = client.get("/health")

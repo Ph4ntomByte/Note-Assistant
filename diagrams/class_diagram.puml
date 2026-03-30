@@ -1,0 +1,172 @@
+@startuml class_diagram
+skinparam backgroundColor #FAFAFA
+skinparam classAttributeIconSize 0
+skinparam roundcorner 10
+skinparam classFontSize 13
+skinparam classArrowThickness 2
+
+title Backend Class Diagram
+
+package "API Layer" {
+    class NotesRouter {
+        +upload_notes()
+        +get_all_notes()
+        +reprocess_all_notes()
+        +update_tags()
+        +update_title()
+        +reprocess_note()
+        +keyword_search()
+        +semantic_search()
+        +get_note_file()
+        +get_note()
+        +delete_note()
+    }
+
+    class QARouter {
+        +ask_question()
+        +summarize_note()
+        +summarize_multiple_notes()
+    }
+
+    class ConfigRouter {
+        +get_config()
+        +update_config()
+    }
+
+    class deps {
+        +get_note_service(response, session_id): NoteService
+    }
+}
+
+package "Session Management" {
+    class SessionManager <<singleton>> {
+        -_sessions: Dict[str, SessionData]
+        +get_or_create(session_id): SessionData
+        -_cleanup_expired()
+        +active_sessions(): int
+    }
+
+    class SessionData {
+        +session_id: str
+        +storage: NotesStorage
+        +vector_store: VectorStore
+        +last_active: float
+        +touch()
+        +is_expired(): bool
+    }
+}
+
+package "Services" {
+    class NoteService {
+        +embedding_service: EmbeddingService
+        +vector_store: VectorStore
+        +chunking_service: ChunkingService
+        +storage: NotesStorage
+        +create_note_with_embeddings(note_data): Dict
+        +reprocess_note(note_id): Dict
+        +reprocess_all_notes(): Dict
+        +get_all_notes(): List[Dict]
+        +get_note_by_id(note_id): Dict
+        +delete_note(note_id): bool
+        +update_tags(note_id, tags): Dict
+        +update_title(note_id, title): Dict
+        +keyword_search(query, tags): List[Dict]
+        +semantic_search(query, k, tags): List[Dict]
+    }
+
+    class NotesStorage {
+        -_notes: Dict[str, Dict]
+        +session_id: str
+        +add(note_id, note_data)
+        +get(note_id): Dict
+        +get_all(): List[Dict]
+        +delete(note_id): bool
+        +update_tags(note_id, tags): Dict
+        +update_title(note_id, title): Dict
+        +search(query, tags): List[Dict]
+    }
+
+    class VectorStore {
+        -_vectors: List[ndarray]
+        -_id_map: Dict[int, str]
+        +session_id: str
+        +data_path: str
+        +add_vectors(vectors, chunk_ids)
+        +search(query_vector, k): List[Tuple]
+        +remove_vectors_by_note_id(note_id)
+        +save_index()
+        +load_index()
+    }
+
+    class EmbeddingService <<singleton>> {
+        -_model: SentenceTransformer
+        -_ready: bool
+        +load_model()
+        +encode(texts): ndarray
+        +encode_single(text): ndarray
+        +is_ready(): bool
+    }
+
+    class ChunkingService {
+        +chunk_text(text, chunk_size, overlap): List[str]
+    }
+
+    class RAGService {
+        +storage: NotesStorage
+        +vector_store: VectorStore
+        +answer_question(question, k): Dict
+        +get_note_summary(note_id): str
+        +get_multi_note_summary(note_ids): str
+    }
+
+    class SearchCache <<singleton>> {
+        -_cache: OrderedDict
+        +get(query, k, tags): List[Dict]
+        +set(query, k, tags, results)
+        +invalidate()
+        +size(): int
+        -_make_key(query, k, tags): str
+    }
+
+    class ConfigService <<singleton>> {
+        -_config: Dict
+        +get(): Dict
+        +update(chunk_size, overlap): Dict
+    }
+}
+
+package "Utils" {
+    class FileProcessor {
+        +process_file(content, file_type): str
+        +process_pdf(content): str
+        +process_txt(content): str
+        +process_md(content): str
+        +clean_pdf_text(text): str
+        +convert_md_to_html(md): str
+    }
+}
+
+NotesRouter --> deps : uses
+QARouter --> deps : uses
+deps --> SessionManager : calls
+deps --> NoteService : creates
+
+SessionManager "1" *-- "many" SessionData : manages
+SessionData "1" *-- "1" NotesStorage : owns
+SessionData "1" *-- "1" VectorStore : owns
+
+NoteService --> NotesStorage : uses
+NoteService --> VectorStore : uses
+NoteService --> EmbeddingService : uses
+NoteService --> ChunkingService : uses
+NoteService --> SearchCache : uses
+
+RAGService --> NotesStorage : uses
+RAGService --> VectorStore : uses
+RAGService --> EmbeddingService : uses
+
+ChunkingService --> ConfigService : reads config
+
+NotesRouter --> FileProcessor : uses (upload)
+
+@enduml

@@ -2,7 +2,7 @@ import pytest
 import numpy as np
 from unittest.mock import MagicMock
 from app.services.note_service import NoteService
-from app.services.notes_storage import NotesStorage
+from app.services.guest_storage import GuestStorage
 from app.services.vector_store import VectorStore
 from app.services.embedding_service import EmbeddingService
 
@@ -21,19 +21,15 @@ MOCK_NOTE = {
 
 @pytest.fixture
 def service(tmp_data_dir):
-    VectorStore._instance = None
-    VectorStore._vectors = None
-    VectorStore._id_map = None
     EmbeddingService._instance = None
     EmbeddingService._model = None
     EmbeddingService._ready = False
-    NotesStorage._instance = None
-    NotesStorage._notes = None
+    GuestStorage._sessions = {}
 
-    storage = NotesStorage()
-    storage._notes = {"note-123": {**MOCK_NOTE}}
+    storage = GuestStorage(session_id="test")
+    storage.add("note-123", {**MOCK_NOTE})
 
-    store = VectorStore()
+    store = VectorStore(session_id="test")
     store.save_index = MagicMock()
     store.add_vectors = MagicMock()
     store.remove_vectors_by_note_id = MagicMock()
@@ -45,12 +41,9 @@ def service(tmp_data_dir):
     embed.encode_single = MagicMock(return_value=np.random.rand(384).astype("float32"))
     EmbeddingService._ready = True
 
-    svc = NoteService()
-    svc.storage = storage
-    svc.vector_store = store
+    svc = NoteService(storage=storage, vector_store=store)
     svc.embedding_service = embed
     return svc
-
 
 
 async def test_create_note_stores_note(service):
@@ -108,7 +101,6 @@ async def test_create_note_default_tags(service):
     assert result["tags"] == []
 
 
-
 async def test_update_tags_sanitizes_whitespace(service):
     result = await service.update_tags("note-123", ["  ML  ", " lecture "])
     assert "ml" in result["tags"]
@@ -130,7 +122,6 @@ async def test_update_tags_not_found_returns_none(service):
     assert result is None
 
 
-
 async def test_semantic_search_with_tag_filter(service):
     results = await service.semantic_search("test", k=5, tags=["test"])
     assert isinstance(results, list)
@@ -139,7 +130,6 @@ async def test_semantic_search_with_tag_filter(service):
 async def test_semantic_search_tag_filter_excludes_non_matching(service):
     results = await service.semantic_search("test", k=5, tags=["nonexistent-tag"])
     assert results == []
-
 
 
 async def test_keyword_search_with_tags(service):

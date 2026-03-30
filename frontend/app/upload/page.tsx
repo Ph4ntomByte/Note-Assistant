@@ -5,10 +5,12 @@ import { useRouter } from 'next/navigation';
 import UploadZone from '@/app/components/upload/UploadZone';
 import { Note } from '@/app/lib/types';
 import { getAllNotes } from '@/app/lib/api';
+import { useAuth } from '@/app/components/auth/AuthContext';
 import Link from 'next/link';
 
 export default function UploadPage() {
   const router = useRouter();
+  const { user } = useAuth();
   const [uploadedNotes, setUploadedNotes] = useState<Note[]>([]);
   const [existingNotes, setExistingNotes] = useState<Note[]>([]);
   const [showSuccess, setShowSuccess] = useState(false);
@@ -53,6 +55,16 @@ export default function UploadPage() {
         </div>
         <p className="text-gray-600 dark:text-gray-400">Upload your documents to build your knowledge base</p>
       </div>
+
+      {!user && (
+        <div className="flex items-start space-x-3 p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-2xl">
+          <span className="text-amber-500 text-lg flex-shrink-0 mt-0.5">⚠️</span>
+          <div className="flex-1">
+            <p className="font-semibold text-amber-800 dark:text-amber-300 text-sm">Uploading as guest</p>
+            <p className="text-xs text-amber-700 dark:text-amber-400 mt-0.5">Your notes are available for this session only and will be lost when you close the browser. <a href="/register" className="underline font-medium">Create an account</a> or <a href="/login" className="underline font-medium">sign in</a> to save them permanently.</p>
+          </div>
+        </div>
+      )}
 
       {showSuccess && (
         <div className="flex items-center space-x-3 p-4 bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-700 rounded-2xl">

@@ -1,0 +1,50 @@
+@startuml use_case_diagram
+skinparam backgroundColor #FAFAFA
+skinparam roundcorner 10
+skinparam actorStyle awesome
+
+title Use Case Diagram — Note Assistant
+
+left to right direction
+
+actor User as U
+
+rectangle "Note Assistant System" {
+    usecase "Upload Documents\n(.pdf, .txt, .md)" as UC1
+    usecase "View Notes Library" as UC2
+    usecase "Open Note Detail" as UC3
+    usecase "Rename Note Title" as UC4
+    usecase "Manage Tags" as UC5
+    usecase "Delete Note" as UC6
+    usecase "Semantic Search" as UC7
+    usecase "Keyword Search" as UC8
+    usecase "Filter by Tags" as UC9
+    usecase "Ask AI Question" as UC10
+    usecase "Summarize Note" as UC11
+    usecase "Configure Chunk Settings" as UC12
+    usecase "Reprocess All Notes" as UC13
+    usecase "Open PDF Viewer" as UC14
+}
+
+U --> UC1
+U --> UC2
+U --> UC3
+U --> UC4
+U --> UC5
+U --> UC6
+U --> UC7
+U --> UC8
+U --> UC10
+U --> UC11
+U --> UC12
+U --> UC14
+
+UC7 .> UC9 : <<extend>>
+UC8 .> UC9 : <<extend>>
+UC3 .> UC4 : <<include>>
+UC3 .> UC5 : <<include>>
+UC12 .> UC13 : <<include>>
+UC1 .> UC13 : <<extend>>\nnew session
+UC3 .> UC14 : <<extend>>\nPDF only
+
+@enduml

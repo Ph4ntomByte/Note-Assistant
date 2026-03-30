@@ -1,7 +1,7 @@
 import pytest
 from unittest.mock import MagicMock, AsyncMock
 from app.services.rag_service import RAGService
-from app.services.notes_storage import NotesStorage
+from app.services.guest_storage import GuestStorage
 from app.services.llm_service import LLMService
 from app.services.embedding_service import EmbeddingService
 from app.services.vector_store import VectorStore
@@ -21,20 +21,16 @@ MOCK_NOTE = {
 def rag(tmp_data_dir):
     import numpy as np
 
-    VectorStore._instance = None
-    VectorStore._vectors = None
-    VectorStore._id_map = None
     EmbeddingService._instance = None
     EmbeddingService._model = None
     EmbeddingService._ready = False
     LLMService._instance = None
-    NotesStorage._instance = None
-    NotesStorage._notes = None
+    GuestStorage._sessions = {}
 
-    storage = NotesStorage()
-    storage._notes = {"note-abc": MOCK_NOTE}
+    storage = GuestStorage(session_id="test")
+    storage.add("note-abc", MOCK_NOTE)
 
-    store = VectorStore()
+    store = VectorStore(session_id="test")
     store.save_index = MagicMock()
     store.search = MagicMock(return_value=[("note-abc_chunk_0", 0.88)])
 
@@ -53,7 +49,6 @@ def rag(tmp_data_dir):
     svc.embedding_service = embed
     svc.llm_service = llm
     return svc
-
 
 
 async def test_get_note_summary_returns_string(rag):
@@ -76,8 +71,6 @@ async def test_get_note_summary_not_found_raises(rag):
     with pytest.raises(ValueError):
         await rag.get_note_summary("nonexistent-id")
 
-
-# ── get_multi_note_summary ────────────────────────────────────────────────────
 
 async def test_get_multi_note_summary_returns_string(rag):
     result = await rag.get_multi_note_summary(["note-abc"])
