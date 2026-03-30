@@ -33,6 +33,7 @@ export default function Navigation() {
               { href: '/notes', label: 'Notes' },
               { href: '/search', label: 'Search' },
               { href: '/ask', label: 'Ask AI' },
+              { href: '/settings', label: 'Settings' },
             ].map(({ href, label }) => (
               <Link
                 key={href}

@@ -78,6 +78,12 @@ async def get_all_notes():
     return await note_service.get_all_notes()
 
 
+@router.post("/reprocess-all")
+async def reprocess_all_notes():
+    note_service = NoteService()
+    return await note_service.reprocess_all_notes()
+
+
 @router.patch("/{note_id}/tags")
 async def update_tags(note_id: str, body: TagsUpdateRequest):
     note_service = NoteService()
@@ -97,6 +103,15 @@ async def update_title(note_id: str, body: TitleUpdateRequest):
     if not updated:
         raise HTTPException(status_code=404, detail="Note not found")
     return updated
+
+
+@router.post("/{note_id}/reprocess")
+async def reprocess_note(note_id: str):
+    note_service = NoteService()
+    result = await note_service.reprocess_note(note_id)
+    if not result:
+        raise HTTPException(status_code=404, detail="Note not found")
+    return result
 
 
 @router.get("/search/keyword/{query}")
