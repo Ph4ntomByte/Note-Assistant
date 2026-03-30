@@ -25,7 +25,7 @@ export async function uploadNotes(files: File[] | FileList, tags: string[] = [])
   formData.append('tags', JSON.stringify(tags));
   Array.from(files).forEach(f => formData.append('files', f));
 
-  const res = await fetch(`${API_BASE}/notes/upload`, { method: 'POST', body: formData });
+  const res = await fetch(`${API_BASE}/notes/upload`, { method: 'POST', headers: authHeaders(), body: formData });
   if (!res.ok) throw new Error('Upload failed');
   return res.json();
 }
