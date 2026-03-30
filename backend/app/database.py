@@ -22,5 +22,5 @@ def get_db():
 
 
 def create_tables():
-    from app.models import User
+    from app.models import User, Note
     Base.metadata.create_all(bind=engine)
