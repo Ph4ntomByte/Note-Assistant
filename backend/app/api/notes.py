@@ -1,7 +1,8 @@
-from fastapi import APIRouter, File, UploadFile, HTTPException, Query, Form
+from fastapi import APIRouter, File, UploadFile, HTTPException, Query, Form, Depends
 from fastapi.responses import FileResponse
 from app.utils.file_processor import process_file, convert_md_to_html
 from app.services.note_service import NoteService
+from app.api.deps import get_note_service
 from pydantic import BaseModel
 from typing import List, Optional
 import uuid
@@ -25,10 +26,10 @@ class TitleUpdateRequest(BaseModel):
 @router.post("/upload")
 async def upload_notes(
     files: List[UploadFile] = File(...),
-    tags: Optional[str] = Form(default=None)
+    tags: Optional[str] = Form(default=None),
+    note_service: NoteService = Depends(get_note_service)
 ):
     import json
-    note_service = NoteService()
     uploaded_notes = []
 
     parsed_tags: List[str] = []
@@ -40,13 +41,11 @@ async def upload_notes(
 
     for file in files:
         file_type = file.filename.split('.')[-1].lower()
-
         if file_type not in ['md', 'txt', 'pdf']:
             raise HTTPException(status_code=400, detail=f"Unsupported file type: {file_type}")
 
         file_content = await file.read()
         content = await process_file(file_content, file_type)
-
         note_id = str(uuid.uuid4())
 
         file_path = None
@@ -73,20 +72,21 @@ async def upload_notes(
 
 
 @router.get("/")
-async def get_all_notes():
-    note_service = NoteService()
+async def get_all_notes(note_service: NoteService = Depends(get_note_service)):
     return await note_service.get_all_notes()
 
 
 @router.post("/reprocess-all")
-async def reprocess_all_notes():
-    note_service = NoteService()
+async def reprocess_all_notes(note_service: NoteService = Depends(get_note_service)):
     return await note_service.reprocess_all_notes()
 
 
 @router.patch("/{note_id}/tags")
-async def update_tags(note_id: str, body: TagsUpdateRequest):
-    note_service = NoteService()
+async def update_tags(
+    note_id: str,
+    body: TagsUpdateRequest,
+    note_service: NoteService = Depends(get_note_service)
+):
     updated = await note_service.update_tags(note_id, body.tags)
     if not updated:
         raise HTTPException(status_code=404, detail="Note not found")
@@ -94,11 +94,14 @@ async def update_tags(note_id: str, body: TagsUpdateRequest):
 
 
 @router.patch("/{note_id}/title")
-async def update_title(note_id: str, body: TitleUpdateRequest):
+async def update_title(
+    note_id: str,
+    body: TitleUpdateRequest,
+    note_service: NoteService = Depends(get_note_service)
+):
     title = body.title.strip()
     if not title:
         raise HTTPException(status_code=400, detail="Title cannot be empty")
-    note_service = NoteService()
     updated = await note_service.update_title(note_id, title)
     if not updated:
         raise HTTPException(status_code=404, detail="Note not found")
@@ -106,8 +109,10 @@ async def update_title(note_id: str, body: TitleUpdateRequest):
 
 
 @router.post("/{note_id}/reprocess")
-async def reprocess_note(note_id: str):
-    note_service = NoteService()
+async def reprocess_note(
+    note_id: str,
+    note_service: NoteService = Depends(get_note_service)
+):
     result = await note_service.reprocess_note(note_id)
     if not result:
         raise HTTPException(status_code=404, detail="Note not found")
@@ -117,9 +122,9 @@ async def reprocess_note(note_id: str):
 @router.get("/search/keyword/{query}")
 async def keyword_search(
     query: str,
-    tags: Optional[List[str]] = Query(default=None)
+    tags: Optional[List[str]] = Query(default=None),
+    note_service: NoteService = Depends(get_note_service)
 ):
-    note_service = NoteService()
     return await note_service.keyword_search(query, tags=tags)
 
 
@@ -127,22 +132,19 @@ async def keyword_search(
 async def semantic_search(
     query: str,
     k: int = Query(default=5, ge=1, le=20),
-    tags: Optional[List[str]] = Query(default=None)
+    tags: Optional[List[str]] = Query(default=None),
+    note_service: NoteService = Depends(get_note_service)
 ):
-    note_service = NoteService()
     results = await note_service.semantic_search(query, k=k, tags=tags)
-    return {
-        "results": results,
-        "query": query,
-        "total_results": len(results)
-    }
+    return {"results": results, "query": query, "total_results": len(results)}
 
 
 @router.get("/{note_id}/file")
-async def get_note_file(note_id: str):
-    note_service = NoteService()
+async def get_note_file(
+    note_id: str,
+    note_service: NoteService = Depends(get_note_service)
+):
     note = await note_service.get_note_by_id(note_id)
-
     if not note:
         raise HTTPException(status_code=404, detail="Note not found")
     if note.get('file_type') != 'pdf':
@@ -161,10 +163,11 @@ async def get_note_file(note_id: str):
 
 
 @router.get("/{note_id}")
-async def get_note(note_id: str):
-    note_service = NoteService()
+async def get_note(
+    note_id: str,
+    note_service: NoteService = Depends(get_note_service)
+):
     note = await note_service.get_note_by_id(note_id)
-
     if not note:
         raise HTTPException(status_code=404, detail="Note not found")
 
@@ -184,10 +187,11 @@ async def get_note(note_id: str):
 
 
 @router.delete("/{note_id}")
-async def delete_note(note_id: str):
-    note_service = NoteService()
+async def delete_note(
+    note_id: str,
+    note_service: NoteService = Depends(get_note_service)
+):
     note = await note_service.get_note_by_id(note_id)
-
     if note and note.get('file_path') and os.path.exists(note['file_path']):
         os.remove(note['file_path'])
 
