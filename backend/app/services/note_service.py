@@ -7,11 +7,11 @@ from typing import List, Dict, Optional
 
 class NoteService:
 
-    def __init__(self):
+    def __init__(self, storage: NotesStorage, vector_store: VectorStore):
         self.embedding_service = EmbeddingService()
-        self.vector_store = VectorStore()
+        self.vector_store = vector_store
         self.chunking_service = ChunkingService()
-        self.storage = NotesStorage()
+        self.storage = storage
 
     async def create_note_with_embeddings(self, note_data: Dict) -> Dict:
         if 'tags' not in note_data:
@@ -26,7 +26,7 @@ class NoteService:
             note_data['chunks'] = chunks
 
         self.storage.add(note_data['id'], note_data)
-        return note_data
+        return self.storage.get(note_data['id'])
 
     async def reprocess_note(self, note_id: str) -> Optional[Dict]:
         note = self.storage.get(note_id)
@@ -34,28 +34,20 @@ class NoteService:
             return None
 
         self.vector_store.remove_vectors_by_note_id(note_id)
-
         chunks = self.chunking_service.chunk_text(note['content'])
+
         if chunks:
             embeddings = self.embedding_service.encode(chunks)
             chunk_ids = [f"{note_id}_chunk_{idx}" for idx in range(len(chunks))]
             self.vector_store.add_vectors(embeddings, chunk_ids)
 
-        note['chunks'] = chunks
-        self.storage._notes[note_id] = note
-        return {**note, "chunk_count": len(chunks)}
+        updated = self.storage.update_chunks(note_id, chunks)
+        return {**updated, "chunk_count": len(chunks)} if updated else None
 
     async def reprocess_all_notes(self) -> Dict:
         notes = self.storage.get_all()
-        total = len(notes)
-        processed = 0
-
-        for note in notes:
-            result = await self.reprocess_note(note['id'])
-            if result:
-                processed += 1
-
-        return {"processed": processed, "total": total}
+        processed = sum(1 for note in notes if await self.reprocess_note(note['id']))
+        return {"processed": processed, "total": len(notes)}
 
     async def get_all_notes(self) -> List[Dict]:
         return self.storage.get_all()
@@ -70,9 +62,7 @@ class NoteService:
         return deleted
 
     async def update_tags(self, note_id: str, tags: List[str]) -> Optional[Dict]:
-        cleaned = list(dict.fromkeys(
-            t.strip().lower() for t in tags if t.strip()
-        ))
+        cleaned = list(dict.fromkeys(t.strip().lower() for t in tags if t.strip()))
         return self.storage.update_tags(note_id, cleaned)
 
     async def update_title(self, note_id: str, title: str) -> Optional[Dict]:
@@ -91,13 +81,12 @@ class NoteService:
             chunk_index = int(chunk_id.split('_chunk_')[1])
 
             note = self.storage.get(note_id)
-            if not note or 'chunks' not in note:
+            if not note or not note.get('chunks'):
                 continue
             if chunk_index >= len(note['chunks']):
                 continue
             if tags:
-                note_tags = note.get('tags', [])
-                if not all(t in note_tags for t in tags):
+                if not all(t in note.get('tags', []) for t in tags):
                     continue
 
             results.append({
