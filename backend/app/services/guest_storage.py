@@ -28,11 +28,16 @@ class GuestStorage:
             if i < len(chunks):
                 self._embeddings[f"{note_id}_chunk_{i}"] = (note_id, i, emb)
 
+    def _serialize(self, note: Dict) -> Dict:
+        return {k: v for k, v in note.items() if k != "embeddings"}
+
     def get(self, note_id: str) -> Optional[Dict]:
-        return self._notes.get(note_id)
+        note = self._notes.get(note_id)
+        return self._serialize(note) if note else None
 
     def get_all(self) -> List[Dict]:
-        return sorted(self._notes.values(), key=lambda x: x.get('upload_date', ''), reverse=True)
+        notes = sorted(self._notes.values(), key=lambda x: x.get('upload_date', ''), reverse=True)
+        return [self._serialize(n) for n in notes]
 
     def delete(self, note_id: str) -> bool:
         if note_id not in self._notes:
@@ -47,27 +52,26 @@ class GuestStorage:
         if note_id not in self._notes:
             return None
         self._notes[note_id]['tags'] = tags
-        return self._notes[note_id]
+        return self._serialize(self._notes[note_id])
 
     def update_title(self, note_id: str, title: str) -> Optional[Dict]:
         if note_id not in self._notes:
             return None
         self._notes[note_id]['title'] = title
-        return self._notes[note_id]
+        return self._serialize(self._notes[note_id])
 
     def update_chunks(self, note_id: str, chunks: List[str], embeddings: List = None) -> Optional[Dict]:
         if note_id not in self._notes:
             return None
         self._notes[note_id]['chunks'] = chunks
-        # Remove old embeddings
         to_delete = [k for k in self._embeddings if k.startswith(note_id)]
         for k in to_delete:
             del self._embeddings[k]
-        if embeddings:
+        if embeddings is not None and len(embeddings) > 0:
             for i, emb in enumerate(embeddings):
                 if i < len(chunks):
                     self._embeddings[f"{note_id}_chunk_{i}"] = (note_id, i, emb)
-        return self._notes[note_id]
+        return self._serialize(self._notes[note_id])
 
     def semantic_search(self, query_embedding: np.ndarray, k: int = 5,
                         tags: Optional[List[str]] = None) -> List[Dict]:
@@ -117,5 +121,5 @@ class GuestStorage:
                     any(query_lower in t for t in note.get('tags', []))
                 ):
                     continue
-            results.append(note)
+            results.append(self._serialize(note))
         return sorted(results, key=lambda x: x.get('upload_date', ''), reverse=True)

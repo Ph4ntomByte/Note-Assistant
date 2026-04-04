@@ -17,7 +17,6 @@ class NoteService:
             note_data['tags'] = []
 
         chunks = self.chunking_service.chunk_text(note_data['content'])
-        embeddings = []
         if chunks:
             embeddings = self.embedding_service.encode(chunks)
             note_data['chunks'] = chunks
@@ -32,13 +31,17 @@ class NoteService:
             return None
 
         chunks = self.chunking_service.chunk_text(note['content'])
-        embeddings = self.embedding_service.encode(chunks) if chunks else []
+        embeddings = self.embedding_service.encode(chunks) if len(chunks) > 0 else []
         updated = self.storage.update_chunks(note_id, chunks, embeddings)
         return {**updated, "chunk_count": len(chunks)} if updated else None
 
     async def reprocess_all_notes(self) -> Dict:
         notes = self.storage.get_all()
-        processed = sum(1 for note in notes if await self.reprocess_note(note['id']))
+        processed = 0
+        for note in notes:
+            result = await self.reprocess_note(note['id'])
+            if result:
+                processed += 1
         return {"processed": processed, "total": len(notes)}
 
     async def get_all_notes(self) -> List[Dict]:
