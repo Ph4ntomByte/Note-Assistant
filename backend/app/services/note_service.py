@@ -1,15 +1,14 @@
 from app.services.embedding_service import EmbeddingService
-from app.services.vector_store import VectorStore
 from app.services.chunking_service import ChunkingService
+from typing import List, Dict, Optional, Union
 from app.services.notes_storage import NotesStorage
-from typing import List, Dict, Optional
+from app.services.guest_storage import GuestStorage
 
 
 class NoteService:
 
-    def __init__(self, storage: NotesStorage, vector_store: VectorStore):
+    def __init__(self, storage: Union[NotesStorage, GuestStorage]):
         self.embedding_service = EmbeddingService()
-        self.vector_store = vector_store
         self.chunking_service = ChunkingService()
         self.storage = storage
 
@@ -18,12 +17,10 @@ class NoteService:
             note_data['tags'] = []
 
         chunks = self.chunking_service.chunk_text(note_data['content'])
-
         if chunks:
             embeddings = self.embedding_service.encode(chunks)
-            chunk_ids = [f"{note_data['id']}_chunk_{idx}" for idx in range(len(chunks))]
-            self.vector_store.add_vectors(embeddings, chunk_ids)
             note_data['chunks'] = chunks
+            note_data['embeddings'] = embeddings
 
         self.storage.add(note_data['id'], note_data)
         return self.storage.get(note_data['id'])
@@ -33,20 +30,18 @@ class NoteService:
         if not note:
             return None
 
-        self.vector_store.remove_vectors_by_note_id(note_id)
         chunks = self.chunking_service.chunk_text(note['content'])
-
-        if chunks:
-            embeddings = self.embedding_service.encode(chunks)
-            chunk_ids = [f"{note_id}_chunk_{idx}" for idx in range(len(chunks))]
-            self.vector_store.add_vectors(embeddings, chunk_ids)
-
-        updated = self.storage.update_chunks(note_id, chunks)
+        embeddings = self.embedding_service.encode(chunks) if len(chunks) > 0 else []
+        updated = self.storage.update_chunks(note_id, chunks, embeddings)
         return {**updated, "chunk_count": len(chunks)} if updated else None
 
     async def reprocess_all_notes(self) -> Dict:
         notes = self.storage.get_all()
-        processed = sum(1 for note in notes if await self.reprocess_note(note['id']))
+        processed = 0
+        for note in notes:
+            result = await self.reprocess_note(note['id'])
+            if result:
+                processed += 1
         return {"processed": processed, "total": len(notes)}
 
     async def get_all_notes(self) -> List[Dict]:
@@ -56,10 +51,7 @@ class NoteService:
         return self.storage.get(note_id)
 
     async def delete_note(self, note_id: str) -> bool:
-        deleted = self.storage.delete(note_id)
-        if deleted:
-            self.vector_store.remove_vectors_by_note_id(note_id)
-        return deleted
+        return self.storage.delete(note_id)
 
     async def update_tags(self, note_id: str, tags: List[str]) -> Optional[Dict]:
         cleaned = list(dict.fromkeys(t.strip().lower() for t in tags if t.strip()))
@@ -71,31 +63,7 @@ class NoteService:
     async def keyword_search(self, query: str, tags: Optional[List[str]] = None) -> List[Dict]:
         return self.storage.search(query, tags=tags)
 
-    async def semantic_search(self, query: str, k: int = 5, tags: Optional[List[str]] = None) -> List[Dict]:
+    async def semantic_search(self, query: str, k: int = 5,
+                              tags: Optional[List[str]] = None) -> List[Dict]:
         query_embedding = self.embedding_service.encode_single(query)
-        search_results = self.vector_store.search(query_embedding, k=k)
-
-        results = []
-        for chunk_id, similarity in search_results:
-            note_id = chunk_id.split('_chunk_')[0]
-            chunk_index = int(chunk_id.split('_chunk_')[1])
-
-            note = self.storage.get(note_id)
-            if not note or not note.get('chunks'):
-                continue
-            if chunk_index >= len(note['chunks']):
-                continue
-            if tags:
-                if not all(t in note.get('tags', []) for t in tags):
-                    continue
-
-            results.append({
-                "note_id": note_id,
-                "title": note['title'],
-                "chunk_content": note['chunks'][chunk_index],
-                "similarity_score": similarity,
-                "file_type": note['file_type'],
-                "tags": note.get('tags', [])
-            })
-
-        return results
+        return self.storage.semantic_search(query_embedding, k=k, tags=tags)

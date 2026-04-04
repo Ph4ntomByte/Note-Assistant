@@ -23,7 +23,6 @@ async def ask_question(
     note_service: NoteService = Depends(get_note_service)
 ):
     rag_service = RAGService(note_service.storage)
-    rag_service.vector_store = note_service.vector_store
     try:
         return await rag_service.answer_question(request.question, request.k)
     except Exception as e:

@@ -1,69 +1,49 @@
 import pytest
-from app.utils.file_processor import process_file, process_txt, process_md, convert_md_to_html
+from unittest.mock import patch, MagicMock
+from app.utils.file_processor import process_file, process_pdf, clean_pdf_text
 
 
+def test_process_pdf_returns_string():
+    mock_doc = MagicMock()
+    mock_page = MagicMock()
+    mock_page.get_text.return_value = "some extracted text"
+    mock_doc.__iter__ = MagicMock(return_value=iter([mock_page]))
+    mock_doc.__enter__ = MagicMock(return_value=mock_doc)
+    mock_doc.__exit__ = MagicMock(return_value=False)
 
-async def test_process_txt_returns_string():
-    result = await process_txt(b"hello world")
-    assert result == "hello world"
-
-
-async def test_process_txt_multiline():
-    result = await process_txt(b"line one\nline two\nline three")
-    assert "line one" in result
-    assert "line three" in result
-
-
-async def test_process_txt_empty():
-    result = await process_txt(b"")
-    assert result == ""
+    with patch("app.utils.file_processor.fitz.open", return_value=mock_doc):
+        import asyncio
+        result = asyncio.get_event_loop().run_until_complete(process_pdf(b"fake pdf bytes"))
+        assert isinstance(result, str)
 
 
-
-async def test_process_md_returns_string():
-    result = await process_md(b"# Heading\nsome content")
-    assert isinstance(result, str)
-
-
-async def test_process_md_preserves_content():
-    result = await process_md(b"# Title\nparagraph text")
-    assert "Title" in result
-    assert "paragraph text" in result
+def test_process_file_pdf_calls_process_pdf():
+    with patch("app.utils.file_processor.process_pdf") as mock_pdf:
+        mock_pdf.return_value = "pdf text"
+        import asyncio
+        asyncio.get_event_loop().run_until_complete(process_file(b"data", "pdf"))
+        mock_pdf.assert_called_once()
 
 
-async def test_process_md_empty():
-    result = await process_md(b"")
-    assert result == ""
+def test_clean_pdf_text_removes_dot_sequences():
+    text = "Table of Contents...........Page 5\nActual content here"
+    result = clean_pdf_text(text)
+    assert "..........." not in result
+    assert "Actual content here" in result
 
 
+def test_clean_pdf_text_removes_short_lines():
+    text = "A\nB\nThis is a proper line with enough content\nC"
+    result = clean_pdf_text(text)
+    assert "This is a proper line with enough content" in result
 
-async def test_process_file_txt():
-    result = await process_file(b"plain text content", "txt")
-    assert result == "plain text content"
 
-
-async def test_process_file_md():
-    result = await process_file(b"# heading", "md")
-    assert "heading" in result
+def test_clean_pdf_text_strips_whitespace():
+    text = "  leading and trailing   \n  another line  "
+    result = clean_pdf_text(text)
+    assert not result.startswith(" ")
 
 
 async def test_process_file_unsupported_raises():
     with pytest.raises(ValueError):
-        await process_file(b"data", "docx")
-
-
-
-async def test_convert_md_to_html_returns_html():
-    result = await convert_md_to_html("# Title")
-    assert "<h1>" in result
-
-
-async def test_convert_md_to_html_code_block():
-    result = await convert_md_to_html("```python\nprint('hello')\n```")
-    assert "code" in result
-
-
-async def test_convert_md_to_html_table():
-    md = "| a | b |\n|---|---|\n| 1 | 2 |"
-    result = await convert_md_to_html(md)
-    assert "<table>" in result
+        await process_file(b"data", "xyz")

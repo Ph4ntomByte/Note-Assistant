@@ -38,12 +38,10 @@ async def root():
 async def health():
     from app.services.search_cache import SearchCache
     from app.services.config_service import ConfigService
-    from app.services.session_manager import SessionManager
     ready = EmbeddingService().is_ready()
     return {
         "status": "healthy" if ready else "starting",
         "model_loaded": ready,
         "cache_entries": SearchCache().size(),
-        "active_sessions": SessionManager().active_sessions(),
         "config": ConfigService().get()
     }
