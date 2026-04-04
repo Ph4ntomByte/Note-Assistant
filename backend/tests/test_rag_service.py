@@ -1,11 +1,10 @@
 import pytest
+import numpy as np
 from unittest.mock import MagicMock, AsyncMock
 from app.services.rag_service import RAGService
 from app.services.guest_storage import GuestStorage
 from app.services.llm_service import LLMService
 from app.services.embedding_service import EmbeddingService
-from app.services.vector_store import VectorStore
-
 
 MOCK_NOTE = {
     "id": "note-abc",
@@ -13,14 +12,13 @@ MOCK_NOTE = {
     "content": "Gradient descent is an optimization algorithm used in ML.",
     "file_type": "txt",
     "chunks": ["Gradient descent is an optimization algorithm used in ML."],
+    "embeddings": [np.random.rand(384).astype("float32")],
     "tags": []
 }
 
 
 @pytest.fixture
 def rag(tmp_data_dir):
-    import numpy as np
-
     EmbeddingService._instance = None
     EmbeddingService._model = None
     EmbeddingService._ready = False
@@ -29,10 +27,6 @@ def rag(tmp_data_dir):
 
     storage = GuestStorage(session_id="test")
     storage.add("note-abc", MOCK_NOTE)
-
-    store = VectorStore(session_id="test")
-    store.save_index = MagicMock()
-    store.search = MagicMock(return_value=[("note-abc_chunk_0", 0.88)])
 
     embed = EmbeddingService()
     embed._model = MagicMock()
@@ -45,15 +39,13 @@ def rag(tmp_data_dir):
     llm.summarize_multiple_notes = AsyncMock(return_value="Multi note summary.")
 
     svc = RAGService(storage)
-    svc.vector_store = store
     svc.embedding_service = embed
     svc.llm_service = llm
     return svc
 
 
 async def test_get_note_summary_returns_string(rag):
-    result = await rag.get_note_summary("note-abc")
-    assert isinstance(result, str)
+    assert isinstance(await rag.get_note_summary("note-abc"), str)
 
 
 async def test_get_note_summary_calls_llm(rag):
@@ -63,8 +55,7 @@ async def test_get_note_summary_calls_llm(rag):
 
 async def test_get_note_summary_passes_correct_title(rag):
     await rag.get_note_summary("note-abc")
-    args = rag.llm_service.summarize_note.call_args[0]
-    assert args[0] == "Lecture Notes"
+    assert rag.llm_service.summarize_note.call_args[0][0] == "Lecture Notes"
 
 
 async def test_get_note_summary_not_found_raises(rag):
@@ -73,8 +64,7 @@ async def test_get_note_summary_not_found_raises(rag):
 
 
 async def test_get_multi_note_summary_returns_string(rag):
-    result = await rag.get_multi_note_summary(["note-abc"])
-    assert isinstance(result, str)
+    assert isinstance(await rag.get_multi_note_summary(["note-abc"]), str)
 
 
 async def test_get_multi_note_summary_calls_llm(rag):
@@ -93,3 +83,19 @@ async def test_get_multi_note_summary_skips_missing(rag):
     rag.llm_service.summarize_multiple_notes.assert_called_once()
     notes_passed = rag.llm_service.summarize_multiple_notes.call_args[0][0]
     assert len(notes_passed) == 1
+
+
+async def test_answer_question_returns_dict(rag):
+    result = await rag.answer_question("What is gradient descent?")
+    assert isinstance(result, dict)
+    assert "answer" in result
+    assert "sources" in result
+    assert "confidence" in result
+
+
+async def test_answer_question_no_match_returns_fallback(rag):
+    # Override semantic_search to return empty
+    rag.notes_storage.semantic_search = MagicMock(return_value=[])
+    result = await rag.answer_question("unrelated")
+    assert result["confidence"] == 0.0
+    assert result["sources"] == []
