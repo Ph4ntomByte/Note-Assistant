@@ -7,7 +7,6 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.services.auth_service import decode_token, get_user_by_id
-from app.services.session_manager import SessionManager
 from app.services.note_service import NoteService
 from app.services.notes_storage import NotesStorage
 from app.services.guest_storage import GuestStorage
@@ -34,12 +33,9 @@ def get_note_service(
     db: Session = Depends(get_db),
     guest_id: Optional[str] = Cookie(default=None)
 ) -> NoteService:
-    session_mgr = SessionManager()
-
     if current_user:
-        session = session_mgr.get_or_create(current_user.id)
         storage = NotesStorage(user_id=current_user.id, db=db)
-        return NoteService(storage=storage, vector_store=session.vector_store)
+        return NoteService(storage=storage)
 
     if not guest_id:
         guest_id = str(uuid.uuid4())
@@ -51,9 +47,8 @@ def get_note_service(
             max_age=24 * 60 * 60
         )
 
-    session = session_mgr.get_or_create(f"guest_{guest_id}")
     storage = GuestStorage(session_id=f"guest_{guest_id}")
-    return NoteService(storage=storage, vector_store=session.vector_store)
+    return NoteService(storage=storage)
 
 
 def get_note_service_authenticated(
@@ -66,6 +61,5 @@ def get_note_service_authenticated(
             detail="Authentication required",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    session = SessionManager().get_or_create(current_user.id)
     storage = NotesStorage(user_id=current_user.id, db=db)
-    return NoteService(storage=storage, vector_store=session.vector_store)
+    return NoteService(storage=storage)
