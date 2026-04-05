@@ -1,0 +1,102 @@
+@startuml architecture
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam componentStyle rectangle
+skinparam roundcorner 10
+skinparam componentArrowThickness 1.5
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam padding 6
+
+title Note Assistant — System Architecture
+
+actor "User\n(Browser)" as USER
+
+package "Frontend — Next.js 16 + TypeScript" #E6F1FB {
+  component [Login / Register] as AUTH_UI
+  component [Upload Page] as UPLOAD_UI
+  component [Notes Library] as NOTES_UI
+  component [Search Page] as SEARCH_UI
+  component [Ask AI Page] as ASK_UI
+  component [Settings Page] as SETTINGS_UI
+  component [api.ts\nJWT-aware HTTP client] as API_TS
+  component [AuthContext\n(localStorage)] as AUTHCTX
+  component [middleware.ts] as MW
+}
+
+package "Backend — FastAPI (Python 3.9)" #EAF3DE {
+  component [auth.py\n/api/auth/*] as AUTH_R
+  component [notes.py\n/api/notes/*] as NOTES_R
+  component [qa.py\n/api/qa/*] as QA_R
+  component [config.py\n/api/config/] as CFG_R
+  component [deps.py\nJWT → NoteService] as DEPS
+
+  package "Services" #F0FBF5 {
+    component [NoteService] as NS
+    component [NotesStorage\n(PostgreSQL)] as NSTORE
+    component [GuestStorage\n(in-memory)] as GSTORE
+    component [EmbeddingService\nall-MiniLM-L6-v2] as EMBED
+    component [ChunkingService] as CHUNK
+    component [RAGService] as RAG
+    component [LLMService] as LLM
+    component [AuthService\nbcrypt + JWT] as AUTHSVC
+    component [SearchCache\nLRU OrderedDict] as CACHE
+    component [ConfigService\n(singleton)] as CFG
+  }
+}
+
+database "PostgreSQL 15\n+ pgvector" #FAEEDA {
+  component [users] as UTBL
+  component [notes] as NTBL
+  component [chunks\nvector(384)] as CTBL
+}
+
+storage "File System" #FFF8E1 {
+  component [data/uploads/\n*.pdf] as PDFS
+}
+
+USER --> MW
+MW --> AUTH_UI
+MW --> UPLOAD_UI
+MW --> NOTES_UI
+MW --> SEARCH_UI
+MW --> ASK_UI
+MW --> SETTINGS_UI
+
+UPLOAD_UI --> API_TS
+NOTES_UI --> API_TS
+SEARCH_UI --> API_TS
+ASK_UI --> API_TS
+SETTINGS_UI --> API_TS
+AUTH_UI --> API_TS
+
+API_TS --> AUTH_R : "HTTP"
+API_TS --> NOTES_R : "HTTP + Bearer JWT"
+API_TS --> QA_R : "HTTP + Bearer JWT"
+API_TS --> CFG_R : "HTTP + Bearer JWT"
+
+NOTES_R --> DEPS
+QA_R --> DEPS
+DEPS --> AUTHSVC : "decode token"
+DEPS --> NS : "create NoteService"
+DEPS --> NSTORE : "authenticated"
+DEPS --> GSTORE : "guest"
+
+AUTH_R --> AUTHSVC
+AUTHSVC --> UTBL
+
+NS --> NSTORE
+NS --> GSTORE
+NS --> EMBED
+NS --> CHUNK
+NS --> CACHE
+RAG --> EMBED
+RAG --> LLM
+CHUNK --> CFG
+CFG_R --> CFG
+
+NSTORE --> NTBL
+NSTORE --> CTBL
+NOTES_R --> PDFS : "save PDF"
+
+@enduml

@@ -1,0 +1,48 @@
+@startuml er_diagram
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam roundcorner 8
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam entityBackgroundColor #F7F9FC
+skinparam entityBorderColor #999
+
+title Note Assistant — Database Schema (ER Diagram)
+
+entity "users" as U {
+  * id : VARCHAR <<PK>>
+  --
+  * username : VARCHAR <<UNIQUE>>
+  * email : VARCHAR <<UNIQUE>>
+  * hashed_password : VARCHAR
+  * created_at : TIMESTAMPTZ
+}
+
+entity "notes" as N {
+  * id : VARCHAR <<PK>>
+  --
+  * user_id : VARCHAR <<FK→users>>
+  * title : VARCHAR
+  * content : TEXT
+  * file_type : VARCHAR
+  * size : INTEGER
+  * upload_date : TIMESTAMPTZ
+  tags : VARCHAR[]
+  file_path : VARCHAR
+}
+
+entity "chunks" as C {
+  * id : VARCHAR <<PK>>
+  --
+  * note_id : VARCHAR <<FK→notes CASCADE>>
+  * user_id : VARCHAR <<FK→users CASCADE>>
+  * content : TEXT
+  * chunk_index : INTEGER
+  embedding : vector(384)
+}
+
+U ||--o{ N : "owns"
+N ||--o{ C : "has (CASCADE DELETE)"
+U ||--o{ C : "denormalised FK\n(for query perf.)"
+
+@enduml

@@ -1,0 +1,62 @@
+@startuml use_case
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam roundcorner 8
+skinparam defaultFontName Arial
+skinparam actorStyle awesome
+skinparam usecaseBackgroundColor #EAF3DE
+skinparam usecaseBorderColor #639922
+
+title Note Assistant — Use Case Diagram
+
+left to right direction
+
+actor "Guest" as G #E6F1FB
+actor "Auth User" as U #EAF3DE
+
+G --|> U : inherits
+
+rectangle "Note Assistant" {
+  usecase "Register" as UC_REG
+  usecase "Login" as UC_LOGIN
+  usecase "Upload document" as UC_UPLOAD
+  usecase "View notes library" as UC_VIEW
+  usecase "Open note viewer" as UC_OPEN
+  usecase "Rename note" as UC_RENAME
+  usecase "Manage tags" as UC_TAGS
+  usecase "Delete note" as UC_DELETE
+  usecase "Open PDF viewer" as UC_PDF
+  usecase "Semantic search" as UC_SEM
+  usecase "Keyword search" as UC_KEY
+  usecase "Filter by tags" as UC_FILTER
+  usecase "Ask AI question" as UC_ASK
+  usecase "Summarise note" as UC_SUM
+  usecase "Configure chunking" as UC_CFG
+  usecase "Reprocess all notes" as UC_REPR
+}
+
+G --> UC_REG
+G --> UC_LOGIN
+G --> UC_UPLOAD : "session only"
+G --> UC_SEM : "session only"
+G --> UC_KEY : "session only"
+G --> UC_ASK : "session only"
+
+U --> UC_UPLOAD
+U --> UC_VIEW
+U --> UC_OPEN
+U --> UC_SEM
+U --> UC_KEY
+U --> UC_ASK
+U --> UC_SUM
+U --> UC_CFG
+
+UC_OPEN .> UC_RENAME : <<include>>
+UC_OPEN .> UC_TAGS : <<include>>
+UC_OPEN .> UC_PDF : <<extend>>\nPDF only
+UC_OPEN .> UC_DELETE : <<extend>>
+UC_SEM .> UC_FILTER : <<extend>>
+UC_KEY .> UC_FILTER : <<extend>>
+UC_CFG .> UC_REPR : <<include>>
+
+@enduml

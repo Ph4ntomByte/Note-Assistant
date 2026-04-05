@@ -1,0 +1,50 @@
+@startuml semantic_search_sequence
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam sequenceArrowThickness 1.5
+skinparam roundcorner 8
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+
+title Semantic Search Pipeline
+
+actor "User\n(Browser)" as USER
+
+participant "notes.py" as ROUTER #E6F1FB
+participant "deps.py" as DEPS #EAF3DE
+participant "NoteService" as NS #EAF3DE
+participant "SearchCache\n(LRU)" as SC #FFF8E1
+participant "EmbeddingService" as ES #9FE1CB
+participant "NotesStorage\n(pgvector)" as NSTORE #FAEEDA
+
+USER -> ROUTER : GET /api/notes/search/semantic/{query}\n?k=5&tags=[]
+
+ROUTER -> DEPS : Depends(get_note_service)
+DEPS -> DEPS : decode_token(jwt) → user_id
+DEPS --> ROUTER : NoteService(NotesStorage(user_id))
+
+ROUTER -> NS : semantic_search(query, k=5, tags)
+
+NS -> SC : get(query, k, tags)
+alt Cache HIT
+  SC --> NS : cached List[result]
+  NS --> ROUTER : results
+  note right of SC : No encode, no SQL
+else Cache MISS
+  NS -> ES : encode_single(query)
+  ES --> NS : query_vector (384-dim)
+
+  NS -> NSTORE : semantic_search(query_vector, k, tags)
+  NSTORE -> NSTORE : SELECT c.note_id, c.content,\n1-(c.embedding<=>:vec) AS similarity\nFROM chunks c\nWHERE c.user_id = :uid\nORDER BY c.embedding <=> :vec\nLIMIT k*3
+  NSTORE -> NSTORE : deduplicate by note_id\napply tag filter\ntruncate to k
+  NSTORE --> NS : List[SearchResult]
+
+  NS -> SC : set(query, k, tags, results)
+  SC -> SC : evict LRU if > CACHE_SIZE
+  NS --> ROUTER : results
+end
+
+ROUTER --> USER : {results, query, total_results}
+
+@enduml
+
