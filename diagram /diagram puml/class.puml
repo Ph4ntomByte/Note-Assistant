@@ -1,0 +1,184 @@
+@startuml class_diagram
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam classAttributeIconSize 0
+skinparam roundcorner 8
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam classBackgroundColor #F7F9FC
+skinparam classBorderColor #999999
+skinparam packageBackgroundColor #EEF6FF
+skinparam packageBorderColor #B5D4F4
+
+title Note Assistant — Backend Class Diagram
+
+package "API Layer" {
+  class AuthRouter {
+    +register(body): AuthResponse
+    +login(body): AuthResponse
+  }
+  class NotesRouter {
+    +upload_notes(files, tags, svc)
+    +get_all_notes(svc)
+    +update_tags(note_id, body, svc)
+    +update_title(note_id, body, svc)
+    +delete_note(note_id, svc)
+    +keyword_search(query, tags, svc)
+    +semantic_search(query, k, tags, svc)
+    +get_note_file(note_id, svc)
+  }
+  class QARouter {
+    +ask_question(request, svc)
+    +summarize_note(note_id, svc)
+    +summarize_multiple(request, svc)
+  }
+  class deps {
+    +get_current_user_optional(token, db): User?
+    +get_note_service(response, user, db, guest_id): NoteService
+  }
+}
+
+package "ORM Models" {
+  class User <<ORM>> {
+    +id: String PK
+    +username: String UNIQUE
+    +email: String UNIQUE
+    +hashed_password: String
+    +created_at: DateTime
+  }
+  class Note <<ORM>> {
+    +id: String PK
+    +user_id: String FK
+    +title: String
+    +content: Text
+    +file_type: String
+    +size: Integer
+    +upload_date: DateTime
+    +tags: ARRAY(String)
+    +file_path: String?
+  }
+  class Chunk <<ORM>> {
+    +id: String PK
+    +note_id: String FK CASCADE
+    +user_id: String FK
+    +content: Text
+    +chunk_index: Integer
+    +embedding: vector(384)
+  }
+}
+
+package "Services" {
+  class NoteService {
+    -storage: NotesStorage | GuestStorage
+    -embedding_service: EmbeddingService
+    -chunking_service: ChunkingService
+    +create_note_with_embeddings(note_data): Dict
+    +reprocess_note(note_id): Dict?
+    +reprocess_all_notes(): Dict
+    +get_all_notes(): List[Dict]
+    +get_note_by_id(note_id): Dict?
+    +delete_note(note_id): bool
+    +update_tags(note_id, tags): Dict?
+    +update_title(note_id, title): Dict?
+    +keyword_search(query, tags): List[Dict]
+    +semantic_search(query, k, tags): List[Dict]
+  }
+
+  class NotesStorage {
+    -user_id: str
+    -db: Session
+    +add(note_id, note_data)
+    +get(note_id): Dict?
+    +get_all(): List[Dict]
+    +delete(note_id): bool
+    +update_tags(note_id, tags): Dict?
+    +update_title(note_id, title): Dict?
+    +update_chunks(note_id, chunks, embeddings): Dict?
+    +semantic_search(query_emb, k, tags): List[Dict]
+    +search(query, tags): List[Dict]
+  }
+
+  class GuestStorage {
+    -{static}_sessions: Dict
+    -session_id: str
+    +add(note_id, note_data)
+    +get(note_id): Dict?
+    +get_all(): List[Dict]
+    +delete(note_id): bool
+    +update_tags / update_title / update_chunks
+    +semantic_search(query_emb, k, tags): List[Dict]
+    +search(query, tags): List[Dict]
+    -{_serialize}(note): Dict
+  }
+
+  class EmbeddingService <<singleton>> {
+    -{static}_instance
+    -{static}_model: SentenceTransformer
+    -{static}_ready: bool
+    +load_model()
+    +encode(texts): ndarray(n,384)
+    +encode_single(text): ndarray(384,)
+    +is_ready(): bool
+  }
+
+  class ChunkingService {
+    +{static}chunk_text(text, size?, overlap?): List[str]
+  }
+
+  class RAGService {
+    -notes_storage
+    -embedding_service: EmbeddingService
+    -llm_service: LLMService
+    +answer_question(question, k): Dict
+    +get_note_summary(note_id): str
+    +get_multi_note_summary(note_ids): str
+  }
+
+  class AuthService {
+    +hash_password(password): str
+    +verify_password(plain, hashed): bool
+    +create_access_token(user_id): str
+    +decode_token(token): str?
+    +register_user(db, username, email, pwd): User
+    +authenticate_user(db, username, pwd): User?
+  }
+
+  class SearchCache <<singleton>> {
+    -{static}_cache: OrderedDict
+    +get(query, k, tags): List[Dict]?
+    +set(query, k, tags, results)
+    +invalidate()
+    +size(): int
+    -{_make_key}(query, k, tags): str
+  }
+
+  class ConfigService <<singleton>> {
+    -{static}_config: Dict
+    +get(): Dict
+    +update(chunk_size, overlap): Dict
+  }
+}
+
+' Relationships
+NotesRouter --> deps : uses
+QARouter --> deps : uses
+AuthRouter --> AuthService : uses
+deps --> NoteService : creates
+deps --> AuthService : decode JWT
+
+Note "many" --o "1" User : belongs to
+Chunk "many" --o "1" Note : belongs to (CASCADE)
+
+NoteService --> NotesStorage : uses
+NoteService --> GuestStorage : uses
+NoteService --> EmbeddingService : uses
+NoteService --> ChunkingService : uses
+NoteService --> SearchCache : invalidates
+
+RAGService --> NotesStorage : uses
+RAGService --> GuestStorage : uses
+RAGService --> EmbeddingService : uses
+
+ChunkingService --> ConfigService : reads
+
+@enduml

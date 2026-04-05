@@ -1,0 +1,58 @@
+@startuml upload_sequence
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam sequenceArrowThickness 1.5
+skinparam roundcorner 8
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam sequenceParticipantBackgroundColor #F7F9FC
+
+title File Upload and Indexing Pipeline
+
+actor "User\n(Browser)" as USER
+
+participant "notes.py\nrouter" as ROUTER #E6F1FB
+participant "deps.py" as DEPS #EAF3DE
+participant "FileProcessor\n(pymupdf)" as FP #EAF3DE
+participant "ChunkingService" as CS #EAF3DE
+participant "EmbeddingService\nall-MiniLM-L6-v2" as ES #9FE1CB
+participant "NotesStorage\n(PostgreSQL)" as NS #FAEEDA
+participant "File System" as FS #FFF8E1
+
+USER -> ROUTER : POST /api/notes/upload\nAuthorization: Bearer <jwt>
+
+ROUTER -> DEPS : Depends(get_note_service)
+DEPS -> DEPS : decode_token(jwt) → user_id
+DEPS -> DEPS : get_user_by_id(db, user_id)
+DEPS --> ROUTER : NoteService(NotesStorage(user_id, db))
+
+loop for each uploaded file
+  ROUTER -> FP : process_file(bytes, file_type)
+  alt PDF file
+    FP -> FP : fitz.open(stream)
+    FP -> FP : clean_pdf_text()\nremove TOC dots, short lines
+    FP --> ROUTER : cleaned text
+    ROUTER -> FS : save data/uploads/{note_id}.pdf
+  else TXT / MD
+    FP --> ROUTER : decoded UTF-8 text
+  end
+
+  ROUTER -> CS : chunk_text(content)
+  CS -> CS : read ConfigService\n(chunk_size=500, overlap=50)
+  CS --> ROUTER : List[str] chunks
+
+  ROUTER -> ES : encode(chunks)
+  ES -> ES : SentenceTransformer.encode()\n→ ndarray (n, 384)
+  ES --> ROUTER : embeddings
+
+  ROUTER -> NS : storage.add(note_id, note_data\n+ chunks + embeddings)
+  NS -> NS : INSERT INTO notes\n(id, user_id, title, ...)
+  NS -> NS : INSERT INTO chunks\n(id, note_id, content, embedding)\nfor each chunk
+  NS -> NS : db.commit()
+  NS --> ROUTER : committed note dict
+end
+
+ROUTER --> USER : List[Note] JSON
+
+@enduml
+
