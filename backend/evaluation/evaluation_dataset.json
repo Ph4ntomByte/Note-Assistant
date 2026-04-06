@@ -1,0 +1,202 @@
+[
+  {
+    "id": 1,
+    "question": "What is a neural network?",
+    "source_note": "01_neural_networks_basics",
+    "expected_keywords": ["layers", "neurons", "weights", "activation"],
+    "reference_answer": "A neural network is a computational system consisting of layers of interconnected nodes called neurons. Each neuron takes numerical inputs, multiplies them by weights, adds a bias, and passes the result through an activation function.",
+    "difficulty": "easy"
+  },
+  {
+    "id": 2,
+    "question": "What is the purpose of activation functions in a neural network?",
+    "source_note": "01_neural_networks_basics",
+    "expected_keywords": ["non-linearity", "activation", "ReLU", "linear"],
+    "reference_answer": "Activation functions introduce non-linearity into the network. Without them, stacking multiple layers would collapse into a single linear transformation and the network could not learn complex patterns.",
+    "difficulty": "easy"
+  },
+  {
+    "id": 3,
+    "question": "What is overfitting and how can it be reduced?",
+    "source_note": "01_neural_networks_basics",
+    "expected_keywords": ["overfitting", "dropout", "regularisation", "generalisation"],
+    "reference_answer": "Overfitting is when a model memorises the training data but fails on new examples. It can be reduced using dropout, weight regularisation, and data augmentation.",
+    "difficulty": "easy"
+  },
+  {
+    "id": 4,
+    "question": "What is the vanishing gradient problem?",
+    "source_note": "01_neural_networks_basics",
+    "expected_keywords": ["vanishing gradient", "deep", "backwards", "layers"],
+    "reference_answer": "The vanishing gradient problem occurs when gradients become very small as they propagate backwards through many layers in a deep network, making training difficult.",
+    "difficulty": "medium"
+  },
+  {
+    "id": 5,
+    "question": "What is the difference between weights and biases?",
+    "source_note": "01_neural_networks_basics",
+    "expected_keywords": ["weights", "biases", "strength", "shift"],
+    "reference_answer": "Weights determine how strongly one neuron influences another. Biases are additional parameters that allow the network to shift its activation function, giving more flexibility to fit the data.",
+    "difficulty": "easy"
+  },
+  {
+    "id": 6,
+    "question": "How does gradient descent minimise the loss function?",
+    "source_note": "02_gradient_descent_optimisation",
+    "expected_keywords": ["gradient", "loss", "downhill", "step", "direction"],
+    "reference_answer": "Gradient descent computes the slope of the loss function with respect to each parameter and takes a small step in the opposite direction of the gradient, moving towards lower loss values.",
+    "difficulty": "easy"
+  },
+  {
+    "id": 7,
+    "question": "What is the learning rate and why does it matter?",
+    "source_note": "02_gradient_descent_optimisation",
+    "expected_keywords": ["learning rate", "step", "overshoot", "slow"],
+    "reference_answer": "The learning rate controls the size of each update step. Too large a learning rate causes overshooting and divergence. Too small a learning rate makes training slow and can get stuck.",
+    "difficulty": "easy"
+  },
+  {
+    "id": 8,
+    "question": "What is mini-batch gradient descent?",
+    "source_note": "02_gradient_descent_optimisation",
+    "expected_keywords": ["mini-batch", "subset", "batch size", "noise"],
+    "reference_answer": "Mini-batch gradient descent computes the gradient over a small random subset of the training data at each step. Typical batch sizes are 32, 64, or 128 examples. It balances speed and gradient accuracy.",
+    "difficulty": "easy"
+  },
+  {
+    "id": 9,
+    "question": "How does the Adam optimiser work?",
+    "source_note": "02_gradient_descent_optimisation",
+    "expected_keywords": ["Adam", "adaptive", "moment", "gradient", "learning rate"],
+    "reference_answer": "Adam maintains a running estimate of the first moment (mean) and second moment (uncentred variance) of the gradient. It divides the learning rate by the square root of the second moment, adapting the effective learning rate per parameter.",
+    "difficulty": "medium"
+  },
+  {
+    "id": 10,
+    "question": "What is momentum in the context of gradient descent?",
+    "source_note": "02_gradient_descent_optimisation",
+    "expected_keywords": ["momentum", "velocity", "accumulate", "oscillations"],
+    "reference_answer": "Momentum accelerates gradient descent by accumulating a velocity vector in directions of persistent reduction in the loss. It includes a fraction of the previous update in the current step.",
+    "difficulty": "medium"
+  },
+  {
+    "id": 11,
+    "question": "What problem did transformers solve that recurrent networks could not?",
+    "source_note": "03_transformers_attention",
+    "expected_keywords": ["parallel", "sequential", "long-range", "recurrent"],
+    "reference_answer": "Transformers solved the slow sequential processing and poor long-range dependency capture of recurrent networks by processing all tokens in parallel using self-attention.",
+    "difficulty": "medium"
+  },
+  {
+    "id": 12,
+    "question": "How does self-attention work?",
+    "source_note": "03_transformers_attention",
+    "expected_keywords": ["query", "key", "value", "attention", "dot product", "softmax"],
+    "reference_answer": "Self-attention computes query, key, and value vectors for each token. The attention score between two tokens is the dot product of their query and key vectors, scaled and softmaxed. Each token's output is a weighted sum of value vectors.",
+    "difficulty": "medium"
+  },
+  {
+    "id": 13,
+    "question": "What is multi-head attention?",
+    "source_note": "03_transformers_attention",
+    "expected_keywords": ["multi-head", "parallel", "heads", "concatenated", "relationships"],
+    "reference_answer": "Multi-head attention runs several attention operations in parallel, each with its own weight matrices. Each head can learn different types of relationships. The outputs are concatenated and projected back to the original dimension.",
+    "difficulty": "medium"
+  },
+  {
+    "id": 14,
+    "question": "What is BERT and how is it pre-trained?",
+    "source_note": "03_transformers_attention",
+    "expected_keywords": ["BERT", "masked", "pre-trained", "bidirectional", "fine-tuned"],
+    "reference_answer": "BERT is a bidirectional transformer encoder pre-trained on unlabelled text using masked language modelling and next sentence prediction. It can be fine-tuned on downstream tasks with small amounts of labelled data.",
+    "difficulty": "medium"
+  },
+  {
+    "id": 15,
+    "question": "What are sentence transformers and what are they used for?",
+    "source_note": "03_transformers_attention",
+    "expected_keywords": ["sentence transformer", "embedding", "similarity", "semantic search"],
+    "reference_answer": "Sentence transformers fine-tune BERT-style models to produce sentence embeddings useful for semantic similarity. They are trained with pairs of sentences, pushing similar sentences close together in embedding space.",
+    "difficulty": "easy"
+  },
+  {
+    "id": 16,
+    "question": "Why is cosine similarity preferred over Euclidean distance for comparing text embeddings?",
+    "source_note": "04_embeddings_vector_search",
+    "expected_keywords": ["cosine", "magnitude", "invariant", "direction", "length"],
+    "reference_answer": "Cosine similarity is magnitude-invariant, meaning it only considers the direction of vectors, not their length. Text embeddings of different lengths may have different magnitudes but similar directions if they have the same meaning.",
+    "difficulty": "medium"
+  },
+  {
+    "id": 17,
+    "question": "What is chunking and why is it necessary for document retrieval?",
+    "source_note": "04_embeddings_vector_search",
+    "expected_keywords": ["chunk", "token limit", "focused", "split", "embedding"],
+    "reference_answer": "Chunking splits documents into smaller pieces before embedding because models have a maximum input length, and document-level embeddings average over too many topics to be useful for precise retrieval.",
+    "difficulty": "easy"
+  },
+  {
+    "id": 18,
+    "question": "How does Retrieval-Augmented Generation work?",
+    "source_note": "04_embeddings_vector_search",
+    "expected_keywords": ["RAG", "retrieval", "context", "language model", "hallucination"],
+    "reference_answer": "RAG embeds the user query, retrieves the most similar document chunks from a vector database, and provides those chunks as context to a language model. The model generates an answer from the retrieved context rather than from its training data alone.",
+    "difficulty": "easy"
+  },
+  {
+    "id": 19,
+    "question": "What is Precision at k in information retrieval?",
+    "source_note": "04_embeddings_vector_search",
+    "expected_keywords": ["precision", "top k", "relevant", "retrieved", "fraction"],
+    "reference_answer": "Precision at k measures the fraction of the top k retrieved results that are relevant. For example, if 3 of the top 5 results are relevant, P@5 is 0.6.",
+    "difficulty": "easy"
+  },
+  {
+    "id": 20,
+    "question": "What is the difference between precision and recall in classification?",
+    "source_note": "05_evaluation_metrics",
+    "expected_keywords": ["precision", "recall", "false positive", "false negative"],
+    "reference_answer": "Precision measures the fraction of positive predictions that are actually positive. Recall measures the fraction of actual positives that the model correctly identified. Precision is about false alarms; recall is about missed cases.",
+    "difficulty": "easy"
+  },
+  {
+    "id": 21,
+    "question": "What is the F1 score?",
+    "source_note": "05_evaluation_metrics",
+    "expected_keywords": ["F1", "harmonic mean", "precision", "recall"],
+    "reference_answer": "The F1 score is the harmonic mean of precision and recall. It balances both metrics and penalises extreme imbalances between the two.",
+    "difficulty": "easy"
+  },
+  {
+    "id": 22,
+    "question": "Why is accuracy a misleading metric on imbalanced datasets?",
+    "source_note": "05_evaluation_metrics",
+    "expected_keywords": ["accuracy", "imbalanced", "majority class", "misleading"],
+    "reference_answer": "On imbalanced datasets, a model that always predicts the majority class achieves high accuracy while being completely useless. For example, a model that always predicts negative on a 95% negative dataset gets 95% accuracy.",
+    "difficulty": "easy"
+  },
+  {
+    "id": 23,
+    "question": "What is cross-validation and why is it used?",
+    "source_note": "05_evaluation_metrics",
+    "expected_keywords": ["cross-validation", "folds", "generalisation", "train", "test"],
+    "reference_answer": "Cross-validation divides data into k folds and trains the model k times, each time using a different fold as the test set. It provides a more reliable estimate of generalisation performance than a single train-test split.",
+    "difficulty": "medium"
+  },
+  {
+    "id": 24,
+    "question": "What is the bias-variance tradeoff?",
+    "source_note": "05_evaluation_metrics",
+    "expected_keywords": ["bias", "variance", "underfitting", "overfitting", "complexity"],
+    "reference_answer": "Bias is error from a model being too simple (underfitting). Variance is error from a model being too sensitive to training data (overfitting). Increasing model complexity reduces bias but increases variance.",
+    "difficulty": "medium"
+  },
+  {
+    "id": 25,
+    "question": "What is Mean Average Precision?",
+    "source_note": "04_embeddings_vector_search",
+    "expected_keywords": ["mean average precision", "MAP", "rank", "relevant", "queries"],
+    "reference_answer": "Mean Average Precision is the mean of Average Precision values across all queries. It accounts for both whether relevant documents were retrieved and how highly they were ranked.",
+    "difficulty": "medium"
+  }
+]
