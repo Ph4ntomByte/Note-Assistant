@@ -1,0 +1,51 @@
+
+
+@startuml rag_ask_sequence
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam sequenceArrowThickness 1.5
+skinparam roundcorner 8
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+
+title RAG Question Answering Pipeline
+
+actor "User\n(Browser)" as USER
+
+participant "qa.py" as QA #E6F1FB
+participant "deps.py" as DEPS #EAF3DE
+participant "RAGService" as RAG #EAF3DE
+participant "EmbeddingService" as ES #9FE1CB
+participant "NotesStorage\n(pgvector)" as NSTORE #FAEEDA
+participant "LLMService" as LLM #F0FBF5
+
+USER -> QA : POST /api/qa/ask\n{"question": "...", "k": 5}
+
+QA -> DEPS : Depends(get_note_service)
+DEPS --> QA : NoteService(NotesStorage(user_id, db))
+
+QA -> RAG : RAGService(note_service.storage)
+RAG -> ES : encode_single(question)
+ES --> RAG : query_vector (384-dim)
+
+RAG -> NSTORE : semantic_search(query_vector, k=5)
+note right of NSTORE : pgvector cosine distance\nscoped to user_id
+NSTORE --> RAG : List[relevant_chunks]
+
+alt No chunks found
+  RAG --> QA : fallback response\nconfidence=0.0, sources=[]
+  QA --> USER : "No relevant information found"
+else Chunks retrieved
+  RAG -> LLM : answer_question(question, llm_chunks)
+  LLM -> LLM : format prompt:\n"Context:\n{chunk1}\n{chunk2}\n...\nQuestion: {q}"
+  LLM -> LLM : generate answer from context
+  LLM --> RAG : answer text
+
+  RAG -> RAG : build sources list\n(deduplicated by note_id)
+  RAG -> RAG : confidence =\navg(similarity_scores)
+
+  RAG --> QA : {answer, sources, confidence,\nchunks_used}
+  QA --> USER : JSON response
+end
+
+@enduml

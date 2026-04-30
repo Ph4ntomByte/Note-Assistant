@@ -1,0 +1,52 @@
+@startuml auth_isolation_sequence
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam sequenceArrowThickness 1.5
+skinparam roundcorner 8
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+
+title Authentication and User Isolation
+
+actor "User A\n(Browser)" as UA
+actor "User B\n(Browser)" as UB
+
+participant "FastAPI" as API #E6F1FB
+participant "AuthService" as AUTH #EAF3DE
+participant "deps.py" as DEPS #EAF3DE
+participant "NotesStorage\n(PostgreSQL)" as NSTORE #FAEEDA
+
+== Registration ==
+UA -> API : POST /api/auth/register\n{username, email, password}
+API -> AUTH : register_user()
+AUTH -> AUTH : bcrypt.hashpw(password)
+AUTH -> NSTORE : INSERT INTO users\n(id=uid_A, username, hashed_pwd)
+AUTH -> AUTH : create_access_token(uid_A)\njwt.encode({sub: uid_A, exp: +24h})
+AUTH --> UA : {access_token: jwt_A}
+
+== Upload (User A) ==
+UA -> API : POST /api/notes/upload\nAuthorization: Bearer jwt_A
+API -> DEPS : decode_token(jwt_A) → uid_A
+DEPS -> NSTORE : NotesStorage(user_id=uid_A, db)
+NSTORE -> NSTORE : INSERT INTO notes\n(id=note_X, user_id=uid_A, ...)
+NSTORE -> NSTORE : INSERT INTO chunks\n(note_id=note_X, user_id=uid_A,\nembedding=vector(...))
+API --> UA : note created ✓
+
+== Isolation check (User B cannot see User A's note) ==
+UB -> API : GET /api/notes/\nAuthorization: Bearer jwt_B
+API -> DEPS : decode_token(jwt_B) → uid_B
+DEPS -> NSTORE : NotesStorage(user_id=uid_B, db)
+NSTORE -> NSTORE : SELECT * FROM notes\nWHERE user_id = uid_B
+note right of NSTORE : SQL enforces isolation.\nuid_A rows never returned.
+NSTORE --> API : [] (empty — uid_B has no notes)
+API --> UB : [] ← User A's note is invisible
+
+== Guest mode ==
+UB -> API : GET /api/notes/\n(no Authorization header)
+API -> DEPS : token = None
+DEPS -> DEPS : generate guest_id UUID\nSet-Cookie: guest_id=<uuid>
+DEPS -> DEPS : GuestStorage(session_id="guest_<uuid>")
+note right of DEPS : In-memory only.\nLost on server restart.
+API --> UB : [] + Set-Cookie header
+
+@enduml
