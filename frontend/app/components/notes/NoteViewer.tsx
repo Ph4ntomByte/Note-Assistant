@@ -242,14 +242,21 @@ export default function NoteViewer({ note, onClose, onTagsUpdated, onTitleUpdate
             </p>
             <div className="flex items-center space-x-3">
               {note.file_type === 'pdf' && (
-                <a
-                  href={`${API_BASE}/notes/${note.id}/file`}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <button
+                  onClick={async () => {
+                    const authUser = localStorage.getItem('auth_user');
+                    const token = authUser ? JSON.parse(authUser).access_token : null;
+                    const res = await fetch(`${API_BASE}/notes/${note.id}/file`, {
+                      headers: token ? { Authorization: `Bearer ${token}` } : {}
+                    });
+                    if (!res.ok) return alert('Could not open PDF');
+                    const blob = await res.blob();
+                    window.open(URL.createObjectURL(blob), '_blank');
+                  }}
                   className="px-4 py-2 bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/50 rounded-xl text-sm font-medium transition-colors flex items-center space-x-1"
                 >
                   <span>📄</span><span>Open PDF</span>
-                </a>
+                </button>
               )}
               <button onClick={handleClose} className="px-6 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl hover:shadow-lg transform hover:scale-105 transition-all duration-200 font-medium">
                 Close
