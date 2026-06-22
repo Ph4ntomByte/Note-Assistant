@@ -66,13 +66,19 @@ export async function updateConfig(chunkSize: number, overlap: number) {
 }
 
 export async function reprocessAllNotes() {
-  const res = await fetch(`${API_BASE}/notes/reprocess-all`, { method: 'POST' });
+  const res = await fetch(`${API_BASE}/notes/reprocess-all`, {
+    method: 'POST',
+    headers: authHeaders()
+  });
   if (!res.ok) throw new Error('Failed to reprocess notes');
   return res.json();
 }
 
 export async function reprocessNote(id: string) {
-  const res = await fetch(`${API_BASE}/notes/${id}/reprocess`, { method: 'POST' });
+  const res = await fetch(`${API_BASE}/notes/${id}/reprocess`, {
+    method: 'POST',
+    headers: authHeaders()
+  });
   if (!res.ok) throw new Error('Failed to reprocess note');
   return res.json();
 }

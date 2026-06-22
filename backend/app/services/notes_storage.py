@@ -114,7 +114,7 @@ class NotesStorage:
         # Delete existing chunks and reinsert
         self.db.query(Chunk).filter(Chunk.note_id == note_id).delete()
         for i, content in enumerate(chunks):
-            embedding = embeddings[i] if embeddings and i < len(embeddings) else None
+            embedding = embeddings[i] if embeddings is not None and len(embeddings) > 0 and i < len(embeddings) else None
             chunk = Chunk(
                 id=f"{note_id}_chunk_{i}",
                 note_id=note_id,
